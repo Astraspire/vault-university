@@ -346,6 +346,17 @@ def has_link_path(text, target_rel):
     return bool(re.search(r"\[\[" + re.escape(base) + r"(?:\|[^]]*)?\]\]", text))
 
 
+def insert_co_links(new_text, link_lines):
+    """Prepend co-tagging [[links]] right after the front-matter block."""
+    if not link_lines:
+        return new_text
+    block = "\n\n".join(link_lines) + "\n\n"
+    m = FRONT_MATTER.match(new_text)
+    if m:
+        return new_text[:m.end()] + block + new_text[m.end():].lstrip("\n")
+    return block + new_text.lstrip("\n")
+
+
 def basename_map(root):
     m = {}
     for rel in iter_md_files(root):
@@ -413,7 +424,7 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
         return None
     fm, body, d = parse_frontmatter(text)
     kind = classify(rel)[0]
-    changed = {"path": rel, "tags_added": False, "links_added": 0, "links": [], "fm_fixed": False}
+    changed = {"path": rel, "tags_added": False, "links_added": 0, "links": [], "fm_fixed": False, "content_tags": []}
 
     # ---- TAGS ----------------------------------------------------------- #
     # structural (path) tags, always correct
@@ -423,7 +434,11 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
     # A course note matches only against ITS OWN course's tag set plus the
     # course-agnostic concept tags (concepts/, xlog, profiles). This prevents
     # a note from picking up another course's topic tags.
-    if kind in ("xlog", "person", "comfort"):
+    # Comfort Index keeps its own manual links/tags only — never content-tag or
+    # co-link it. Every OTHER file (xlog, person, profile, concept, course, root
+    # note) is content-tagged from its own body so co-tagging can wire it to
+    # everything it is actually about, no matter which folder it sits in.
+    if kind == "comfort":
         content_tags = []
     else:
         if kind == "course" and course:
@@ -497,6 +512,7 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
             if "/" not in title:
                 changed["links"].append("resolved: %s" % title)
 
+    changed["content_tags"] = content_tags
     changed["new_text"] = ("---\n" + fm + "\n---\n" + new_body) if fm is not None else new_body
     return changed
 
@@ -523,6 +539,67 @@ def main():
         res = process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_tags)
         if res:
             results.append(res)
+
+    # Co-tagging links: wire every file to every other file that shares a
+    # content tag (concept/topic). This is what makes xlog / person / concept
+    # notes connect to the courses and to each other — by what they are actually
+    # about, not by which folder they live in. Comfort Index is skipped (its
+    # content_tags stay []). Idempotent: has_link_path blocks re-adding links.
+    tag_to_files = {}
+    for r in results:
+        for t in r.get("content_tags") or []:
+            tag_to_files.setdefault(t, []).append(r["path"])
+
+    for r in results:
+        ct = r.get("content_tags")
+        if not ct:
+            continue
+        targets = set()
+        for t in ct:
+            for other in tag_to_files.get(t, []):
+                if other != r["path"]:
+                    targets.add(other)
+        link_lines = []
+        for tgt in sorted(targets):
+            if has_link_path(r["new_text"], tgt):
+                continue
+            name = os.path.basename(tgt).replace(".md", "")
+            link_lines.append("[[%s|%s]]" % (tgt, name))
+        if link_lines:
+            r["new_text"] = insert_co_links(r["new_text"], link_lines)
+            r["links_added"] += len(link_lines)
+            r["links"].extend(link_lines)
+
+    # Co-tagging links: wire every file to every other file that shares a
+    # content tag (concept/topic). This is what makes xlog / person / concept
+    # notes connect to the courses and to each other -- by what they are actually
+    # about, not by which folder they live in. Comfort Index is skipped (its
+    # content_tags stay []). Idempotent: has_link_path blocks re-adding links.
+    # Runs BEFORE the summary so the link count is accurate.
+    tag_to_files = {}
+    for r in results:
+        for t in r.get("content_tags") or []:
+            tag_to_files.setdefault(t, []).append(r["path"])
+
+    for r in results:
+        ct = r.get("content_tags")
+        if not ct:
+            continue
+        targets = set()
+        for t in ct:
+            for other in tag_to_files.get(t, []):
+                if other != r["path"]:
+                    targets.add(other)
+        link_lines = []
+        for tgt in sorted(targets):
+            if has_link_path(r["new_text"], tgt):
+                continue
+            name = os.path.basename(tgt).replace(".md", "")
+            link_lines.append("[[%s|%s]]" % (tgt, name))
+        if link_lines:
+            r["new_text"] = insert_co_links(r["new_text"], link_lines)
+            r["links_added"] += len(link_lines)
+            r["links"].extend(link_lines)
 
     n_tags = sum(1 for r in results if r["tags_added"])
     n_links = sum(r["links_added"] for r in results)
