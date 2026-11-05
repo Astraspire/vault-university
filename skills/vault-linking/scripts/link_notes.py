@@ -570,37 +570,6 @@ def main():
             r["links_added"] += len(link_lines)
             r["links"].extend(link_lines)
 
-    # Co-tagging links: wire every file to every other file that shares a
-    # content tag (concept/topic). This is what makes xlog / person / concept
-    # notes connect to the courses and to each other -- by what they are actually
-    # about, not by which folder they live in. Comfort Index is skipped (its
-    # content_tags stay []). Idempotent: has_link_path blocks re-adding links.
-    # Runs BEFORE the summary so the link count is accurate.
-    tag_to_files = {}
-    for r in results:
-        for t in r.get("content_tags") or []:
-            tag_to_files.setdefault(t, []).append(r["path"])
-
-    for r in results:
-        ct = r.get("content_tags")
-        if not ct:
-            continue
-        targets = set()
-        for t in ct:
-            for other in tag_to_files.get(t, []):
-                if other != r["path"]:
-                    targets.add(other)
-        link_lines = []
-        for tgt in sorted(targets):
-            if has_link_path(r["new_text"], tgt):
-                continue
-            name = os.path.basename(tgt).replace(".md", "")
-            link_lines.append("[[%s|%s]]" % (tgt, name))
-        if link_lines:
-            r["new_text"] = insert_co_links(r["new_text"], link_lines)
-            r["links_added"] += len(link_lines)
-            r["links"].extend(link_lines)
-
     n_tags = sum(1 for r in results if r["tags_added"])
     n_links = sum(r["links_added"] for r in results)
     print("Files processed: %d" % len(results))
