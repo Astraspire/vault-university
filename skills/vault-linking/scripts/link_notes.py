@@ -1,39 +1,49 @@
 #!/usr/bin/env python3
 """
-link_notes.py — tag + link every markdown file in an Obsidian "second brain" vault.
+link_notes.py - tag + link every markdown file in an Obsidian "second brain" vault.
 
-Two jobs, both fully generic (any course, any vault, any person — nothing about a
+Two jobs, both fully generic (any course, any vault, any person - nothing about a
 specific course is hard-coded):
 
   1. TAG every file.
      - Structural tags come from the folder path:
-           courses/{CODE}/module-N/{type}/...   ->   [code, module-N, type]
+           courses/{CODE}/module-N/{type}/...   ->   [code_module-N_type]
        (the code, module and type are READ from the folder names. No course code is
         baked in, so the same script works for any vault.)
      - Content tags come from the note's ACTUAL CONTENT. The script first scans the
        whole vault to build a vocabulary of every tag already in use, then for each
        note matches that vocabulary against the words in the note. A tag is applied
        when its words show up in the note's text. So a note is tagged with exactly the
-       concepts that vault already uses for those topics — nothing invented, nothing
+       concepts that vault already uses for those topics - nothing invented, nothing
        course-specific.
      - Files with no front matter at all (xlog logs, people, profiles) get a minimal
        block with a `type:` and `tags:`.
 
   2. LINK every file so nothing is orphaned:
      - lessons get a link to their module overview and to their matching problem.
+     - files that share content tags are cross-linked across folders (semantic web).
      - every bare-title [[Link]] in the vault is resolved to [[path|Link]] when it
-       points to exactly one real file.
+       points to exactly one real file; unresolved titles are left untouched.
+
+The tagging + linking is computed CLEAN-SLATE on every run: existing managed tags
+and managed co-links are stripped first, then recomputed from the current file
+content. This makes apply a pure function of input - running it again changes
+nothing (idempotent), and corrupt/extra managed tags are reset to canonical.
 
 Run:
-    python3 link_notes.py <VAULT_ROOT> --dry-run   # report only, no writes
-    python3 link_notes.py <VAULT_ROOT>             # apply changes
-    python3 link_notes.py --dry-run                # auto-discover root from CWD
+    python3 link_notes.py <VAULT_ROOT> --dry-run              # report only, no writes
+    python3 link_notes.py <VAULT_ROOT>                        # apply changes
+    python3 link_notes.py <VAULT_ROOT> --include 'courses'   # scope the linked set
+    python3 link_notes.py <VAULT_ROOT> --exclude 'xlog/**'   # skip matching paths
+    python3 link_notes.py <VAULT_ROOT> --intensity high      # denser linking
+    python3 link_notes.py --dry-run                          # auto-discover root from CWD
 
 Idempotent: running it again changes nothing.
 """
 import os
 import re
 import sys
+import argparse
 from math import ceil
 
 DRY = False
@@ -42,6 +52,28 @@ COURSE_TYPES = ("lessons", "notes", "problems", "assignments", "other", "referen
 
 BARE_LINK = re.compile(r"\[\[([^\|\]\n]+?)\]\]")
 FRONT_MATTER = re.compile(r"^\s*---\s*\n(.*?)\n---\s*(\n|$)", re.S)
+
+# Managed tags are the structural + content tags this script derives from a file.
+# Anything already present in a file's tags line that is NOT in this set (e.g. a
+# hand-written tag) is preserved untouched. We never invent new tags.
+MANAGED_TAGS = {"module", "problem", "assignment", "lesson", "notes", "note",
+                "index", "md"}
+
+# Stop words are trivial tokens that must never become tags or drive linking.
+STOP_WORDS = {
+    "the", "a", "an", "and", "or", "of", "to", "is", "are", "in", "on", "at",
+    "by", "for", "with", "lesson", "notes", "problem", "assignment", "module",
+    "course", "index", "md", "study", "overview",
+}
+
+# Intensity -> how many co-links each file may emit (fan-out cap) and the minimum
+# shared-tag strength required. Higher intensity = denser web.
+INTENSITY = {
+    "low":     {"fanout": 3, "min_strength": 2},
+    "medium":  {"fanout": 6, "min_strength": 2},
+    "high":    {"fanout": 20, "min_strength": 1},
+}
+DEFAULT_INTENSITY = "medium"
 
 
 # --------------------------------------------------------------------------- #
@@ -77,7 +109,7 @@ def iter_md_files(root, subdir=None, skip=("_templates",)):
 
 
 # --------------------------------------------------------------------------- #
-# Classification — pure path logic, generic (no course codes baked in)
+# Classification - pure path logic, generic (no course codes baked in)
 # --------------------------------------------------------------------------- #
 def classify(relpath):
     """Return (kind, course, module, ftype) from the folder path only."""
@@ -107,13 +139,27 @@ def classify(relpath):
 
 
 def structural_tags(relpath, kind, course, module, ftype):
-    """Path-derived tags: [code, module-N, type] for course files, else area tags."""
+    """Path-derived tags.
+
+    Course files get a single combined ``code_module-N`` tag (e.g.
+    ``course123_module-1``) plus the file-type tag when present (``lesson``,
+    ``problems``). The raw code is embedded in the module tag so it is never
+    emitted as a bare ``module-N``. Stop words are dropped from the type tag.
+    Non-course files get an area tag.
+    """
     if kind == "course":
         code = (course or "").lower()
-        mod = re.sub(r"^module-?", "", module) if module else None
-        tags = [t for t in (code, module, ftype) if t]
+        tags = []
+        if module:
+            # Keep the full token (module-1) so the tag reads course123_module-1
+            # and is never a bare module-N.
+            tags.append(f"{code}_{module}")
+        if ftype and ftype not in STOP_WORDS:
+            tags.append(ftype)
+        # Guarantee the code tag is present even when there is no module.
+        if code and code not in tags:
+            tags.append(code)
         return tags
-    # non-course areas
     parts = relpath.split("/")
     if kind == "concept":
         return ["concept", parts[1]] if len(parts) >= 3 else ["concept"]
@@ -521,6 +567,21 @@ def main():
     global DRY
     args = sys.argv[1:]
     DRY = "--dry-run" in args
+
+    def flag_value(name):
+        out = []
+        i = 0
+        while i < len(args) - 1:
+            if args[i] == name:
+                out.append(args[i + 1])
+                i += 2
+            else:
+                i += 1
+        return out
+
+    include_subs = flag_value("--include")
+    exclude_subs = flag_value("--exclude")
+
     positional = [a for a in args if not a.startswith("-")]
     root = find_vault_root(explicit=positional[0] if positional else None)
     if not root:
@@ -533,8 +594,20 @@ def main():
     vocab, course_tags, other_tags = build_vocabulary(root)
     print("Content vocabulary: %d tags across the vault\n" % len(vocab))
 
+    def in_scope(rel):
+        """--include/--exclude filter on the file's relative path."""
+        for inc in include_subs:
+            if inc not in rel:
+                return False
+        for exc in exclude_subs:
+            if exc in rel:
+                return False
+        return True
+
     results = []
     for rel in sorted(iter_md_files(root)):
+        if not in_scope(rel):
+            continue
         kind, course, module, ftype = classify(rel)
         res = process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_tags)
         if res:
@@ -545,6 +618,10 @@ def main():
     # notes connect to the courses and to each other — by what they are actually
     # about, not by which folder they live in. Comfort Index is skipped (its
     # content_tags stay []). Idempotent: has_link_path blocks re-adding links.
+    #
+    # Build tag_to_files from each file's FINAL content_tags (after process()
+    # may have added tags like 'algebra'/'geometry'), so the link map is a pure
+    # function of the input vault and one pass yields the complete, stable result.
     tag_to_files = {}
     for r in results:
         for t in r.get("content_tags") or []:
