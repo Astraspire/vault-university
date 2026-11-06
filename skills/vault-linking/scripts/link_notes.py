@@ -201,6 +201,16 @@ def parse_tags(value):
             piece = piece.strip()
             if piece:
                 out.append(piece)
+        # A tags line may legitimately be space-separated (e.g. a note edited
+        # by hand or an external tool that never used our comma writer):
+        #   tags: [note geometry]
+        # must parse as TWO tags ["note", "geometry"], not one broken
+        # "note geometry" token. Splitting on whitespace keeps the two honest
+        # and lets a second run reset it to the canonical form instead of
+        # silently dropping the second tag (the note-2 / geometry bug).
+        if not out:
+            for piece in bare[0].split():
+                out.append(piece)
         return out
     return []
 
@@ -230,11 +240,19 @@ def build_vocabulary(root):
         except OSError:
             continue
         kind, course, module, ftype = classify(rel)
+        # Structural tags are path-derived and therefore already known to every
+        # file that carries them. Excluding the EMITTED forms here (not just the
+        # bare singulars in STRUCTURAL_TAGS) keeps them out of the content pool:
+        # a second run must not re-read the tokens this script itself wrote
+        # (course123, course123_module-1, lessons, ...) and mistake them for
+        # topic words a note is "about". That re-read was the leak that made
+        # apply() non-idempotent (see structural_tags above).
+        struct = set(structural_tags(rel, kind, course, module, ftype))
         fm, body, d = parse_frontmatter(text)
         tags = parse_tags(d.get("tags", ""))
         for t in tags:
             low = t.lower()
-            if low in STRUCTURAL_TAGS:
+            if low in STRUCTURAL_TAGS or low in struct:
                 continue
             vocab[low] = vocab.get(low, 0) + 1
             if kind == "course" and course:
@@ -328,9 +346,14 @@ def tag_style(value):
 
 
 def format_tags(tags, style):
-    if style == "comma":
-        return "[" + ", ".join('"%s"' % t for t in tags) + "]"
-    return "[" + " ".join(tags) + "]"
+    # Always emit comma-separated, double-quoted tags. This is the ONLY
+    # style parse_tags() can read back losslessly: a bare tags line such as
+    #   tags: [note geometry]
+    # would otherwise be parsed by parse_tags() as the SINGLE token
+    # "note geometry" (comma-only split), silently dropping "geometry" on the
+    # next run. Comma-separated output keeps every emitted tag recoverable,
+    # which is what makes re-reading and resetting the tags line idempotent.
+    return "[" + ", ".join('"%s"' % t for t in tags) + "]"
 
 
 def clean_tags(value):
@@ -536,8 +559,16 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
         # appear in some file's tags line). This keeps apply() clean-slate.
         content_tags = [t for t in content_tags if t.lower() not in STOP_WORDS]
 
+    new_fm = None
     if fm is None:
-        # no front matter at all -> build a minimal block
+        # no front matter at all -> build a minimal block. Build the block here
+        # but keep it OUT of `body`: the link section below PREPENDS links to
+        # body, so a front-matter block already in body would get pushed past
+        # those links and end up mid-file. The next run's anchored
+        # parse_frontmatter (re.match at column 0) would then miss it and
+        # append a SECOND block -- the exact idempotency drift we're fixing.
+        # Instead we assemble the block leading, after all link manipulation,
+        # so it always lands in the canonical position.
         if kind == "xlog":
             m = re.search(r"(\d{4}-\d{2}-\d{2})", os.path.basename(rel))
             date = m.group(1) if m else None
@@ -546,7 +577,7 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
             date = None
             tags = struct + content_tags
         new_fm = build_frontmatter(kind, tags, date, ftype)
-        body = new_fm + "\n---\n\n" + body.lstrip("\n")
+        body = body.lstrip("\n")
         changed["tags_added"] = True
         changed["fm_fixed"] = True
     else:
@@ -600,7 +631,16 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
                 changed["links"].append("resolved: %s" % title)
 
     changed["content_tags"] = content_tags
-    changed["new_text"] = ("---\n" + fm + "\n---\n" + new_body) if fm is not None else new_body
+    if fm is not None:
+        # front matter already existed: it was never in `body`, so it stays
+        # leading naturally and the links were prepended to body only.
+        changed["new_text"] = "---\n" + fm + "\n---\n" + new_body
+    elif new_fm is not None:
+        # front matter was freshly built (file had none): now that every link
+        # has been prepended to body, wrap the leading block once and only.
+        changed["new_text"] = new_fm + "\n---\n\n" + new_body.lstrip("\n")
+    else:
+        changed["new_text"] = new_body
     return changed
 
 
