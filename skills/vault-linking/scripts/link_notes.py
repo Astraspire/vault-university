@@ -354,50 +354,51 @@ def clean_tags(value):
 def set_tags_line(fm_text, tags):
     """Set the front-matter ``tags:`` line to exactly ``tags`` (idempotent).
 
+    ``fm_text`` is the inner front-matter content WITHOUT the surrounding
+    ``---`` delimiters -- that is exactly what ``parse_frontmatter`` returns,
+    and the caller re-wraps the result with delimiters on output. So every
+    match here runs against the delimiter-stripped body and every return value
+    is delimiter-stripped too. Keeping both sides consistent is what makes
+    apply() a pure, idempotent function of its input.
+
     Handles every realistic file shape without corrupting anything:
 
-    * No front matter at all  -> prepend a clean YAML block.
-    * Existing front matter   -> replace whatever is on the tags line, keeping
-      the file's own tag style (comma, quoted, or space-separated).
-    * Unparseable tags line   -> leave it untouched so we never rewrite a
-      file's formatting into something invalid.
+    * Empty front matter      -> return just the new tags line.
+    * Existing tags line      -> replace it in place, keeping the file's own
+      tag style (comma, quoted, or space-separated).
+    * No tags line at all     -> append one after the first key.
 
     Because the output depends only on the input text and ``tags``, calling
     apply() twice is byte-for-byte stable (idempotent).
     """
     tags_line = "tags: " + format_tags(tags, "comma")
 
-    # --- Case 1: no front matter at all -----------------------------------
-    if not fm_text.lstrip().startswith("---"):
-        block = tags_line + "\n---\n\n"
-        return (block + fm_text) if fm_text.strip() else block.rstrip("\n") + "\n"
+    # --- Case 1: no front matter content at all ---------------------------
+    if not fm_text.strip():
+        return tags_line
 
-    # --- Case 2: front matter present -------------------------------------
-    m = re.search(r"^---\s*\n(.*?)\n---\s*\n", fm_text, re.S)
-    if not m:
-        return fm_text  # malformed front matter; don't touch it
-
-    body_start, body_end = m.start(1), m.end(1)
-    existing = fm_text[body_start:body_end]
-
-    tm = re.search(r"^tags\s*:\s*(.+?)\s*$", existing, re.M)
-    if tm:
-        style = tag_style(tm.group(1))
+    # --- Case 2: replace an existing tags line in place -------------------
+    # Match the WHOLE line (indent + `tags:` + value) and swap it out, so the
+    # surrounding brackets / quotes are replaced too -- a value-anchored match
+    # leaves a doubled `tags:` prefix behind.
+    m = re.search(r"^([ \t]*)tags\s*:\s*(.*?)\s*$", fm_text, re.M)
+    if m:
+        indent = m.group(1)
+        style = tag_style(m.group(2))
         new_line = "tags: " + format_tags(tags, style)
-        new_body = existing[:tm.start(1)] + new_line + existing[tm.end(1):]
-    else:
-        # Front matter with no tags line: append after the first key.
-        km = re.search(r"^[^\n]+", existing, re.M)
-        if km:
-            indent = len(existing[:km.start()]) - len(existing[:km.start()].lstrip(" "))
-            nl = "tags: " + format_tags(tags, "comma")
-            if indent:
-                nl = " " * indent + nl
-            new_body = existing[:km.end()] + "\n" + nl + existing[km.end():]
-        else:
-            new_body = existing + "\n" + tags_line
+        return fm_text[:m.start()] + indent + new_line + fm_text[m.end():]
 
-    return fm_text[:body_start] + new_body + fm_text[body_end:]
+    # --- Case 3: no tags line -> append after the first key ---------------
+    # Preserve the first key's indentation so the block stays valid YAML.
+    km = re.search(r"^([ \t]*)[^\n]+", fm_text, re.M)
+    if km:
+        indent = km.group(1)
+        nl = "tags: " + format_tags(tags, "comma")
+        if indent:
+            nl = indent + nl
+        return fm_text[:km.end()] + "\n" + nl + fm_text[km.end():]
+
+    return tags_line
 
 
 def build_frontmatter(kind, tags, date=None, ftype=None):

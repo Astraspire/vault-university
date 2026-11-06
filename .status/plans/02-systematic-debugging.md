@@ -1,110 +1,76 @@
-# 02 — Systematic Debugging Plan: Vault-Linking Diagnosis
+# 02 — Systematic Debugging Plan: Vault-Linking Repair
 
-> Use this to **diagnose before fixing**. Skill reference: `superpowers:systematic-debugging`.
-> Iron Law: **NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST.** The current script is the subject.
+> USE ALONGSIDE 00-overview-and-diagnosis.md. Skill reference: `superpowers:systematic-debugging`.
+> DOCS MANDATORY: after every debug step or conclusion, update .status/status.md "## Done".
 
-**Goal:** Reproduce and prove the exact failure modes (duplication + tag drift) on a **copy** of the
-live vault, then hand the root cause to the TDD plan (`01-tdd-plan.md`) as the RED tests.
+## THE CORE SYMPTOM
+Running link_notes.py twice on a vault changes files (diff -rq exits 1). NOT idempotent.
 
----
-
-## PHASE 1 — Root Cause Investigation (do NOT skip)
-
-### Step 1 — Read the script carefully
-Read `skills/vault-linking/scripts/link_notes.py` in full. Note every place it:
-- strips tags, merges tags, appends `[[` links, and the guard it uses (`has_link_path`?).
-Record line numbers. The bug lives in how it decides "already linked" vs "needs linking."
-
-### Step 2 — Reproduce consistently (on a COPY of the live vault)
-```bash
-cp -r /home/user/SPECTRA-FOLDER/continuity-mds/vault /tmp/vault-link-diag
-cd /home/user/SPECTRA-FOLDER/Repos/vault-university
-python skills/vault-linking/scripts/link_notes.py /tmp/vault-link-diag
-# capture link count
-grep -rc '^\[\[' /tmp/vault-link-diag | grep -v ':0' | sort -t: -k2 -rn | head
-# run again, capture again
-python skills/vault-linking/scripts/link_notes.py /tmp/vault-link-diag
-# compare
-```
-- If link count jumps on the 2nd apply → **duplication bug reproduced.**
-- If it stays flat but tags look stale → **drift bug** (harder to see; go to Step 4).
-- Record exact before/after counts. This is your evidence.
-
-### Step 3 — Check recent changes
+## STEP 1 — REPRODUCE ON A COPY (never touch live vault in place)
 ```bash
 cd /home/user/SPECTRA-FOLDER/Repos/vault-university
-git log --oneline -20 -- skills/vault-linking/scripts/link_notes.py
-git log -p -5 -- skills/vault-linking/scripts/link_notes.py | head -200
+rm -rf /tmp/x2 && cp -r tests/sample-vault /tmp/x2
+python3 skills/vault-linking/scripts/link_notes.py /tmp/x2 >/dev/null 2>&1
+cp -r /tmp/x2 /tmp/x2_after1
+python3 skills/vault-linking/scripts/link_notes.py /tmp/x2 >/dev/null 2>&1
+diff -rq /tmp/x2_after1 /tmp/x2   # NON-EMPTY => bug reproduced on a copy
+rm -rf /tmp/x2 /tmp/x2_after1
 ```
-Was the co-tagging block recently added (the ~316 → 66,741 event)? Was `has_link_path` added as a
-"fix" that only masks the problem? Diffs tell you what to distrust.
+If diff is empty, the bug isn't reproduced — STOP, don't "fix" a non-bug.
 
-### Step 4 — Trace data flow (multi-component)
-The script touches: front-matter parse → tag strip → content scan → tag match → link wiring →
-write. Instrument each boundary on the copy:
+## STEP 2 — ISOLATE THE DIFF (find WHERE it changes)
+Run once, snapshot, run again, diff specific files:
 ```bash
-# add temporary echo/print at each stage OR just diff before/after at each stage
+diff -u /tmp/x2_after1/course.md /tmp/x2/course.md
+diff -u /tmp/x2_after1/module-1/overview.md /tmp/x2/module-1/overview.md
 ```
-Confirm WHERE the explosion happens: is it (a) the write guard, (b) the co-tag loop running twice,
-or (c) tag merging that re-derives targets on every pass? **The fix differs by which one it is.**
+Look for: (a) a SECOND front-matter block appearing, (b) co-tag link lines multiplying,
+(c) tags line changing between runs.
 
----
+## STEP 3 — FORM A HYPOTHESIS FROM EVIDENCE, NOT GUESSING
+Current status (PROVEN, do not re-guess):
+- DISPROVEN: set_tags_line Case 2 never matches -> double front-matter block.
+  PROOF: xlog tags after 1 run = ["xlog","algebra"], study dropped, no second block.
+- PROVEN ROOT CAUSE: vocabulary re-ingestion / content drift.
+  Mechanism: build_vocabulary() folds every file's front-matter tags into the content-tag pool.
+  STRUCTURAL_TAGS excludes only BARE/SINGULAR forms (course, module, lesson).
+  The script EMITS multi-token forms (course123, course123_module-1, lessons) which are NOT
+  excluded. Run 1: sample has no front matter -> tokens absent from pool. Run 1 writes them in.
+  Run 2: tokens now in pool; bodies contain "course123"/"lessons" -> match body words ->
+  content_tags DRIFT every run -> co-links change every run.
 
-## PHASE 2 — Pattern Analysis
+STEP 3 CHECKLIST:
+- [ ] Hypothesis is stated as a testable claim (not a symptom).
+- [ ] Hypothesis cites specific evidence (which file, which line, which run).
+- [ ] Alternative hypotheses are listed and ruled out (e.g., the disproven Case-2 theory).
 
-1. **Find a working example.** Look at the CURRENT structural links (lesson→problem, lesson→
-   overview). Those are deterministic and don't explode. Why do they work while co-tagging doesn't?
-   (Likely: structural links are computed once, co-tag links are recomputed and merged.)
-2. **Compare against the required model.** The repair is "clean-slate recompute," not "merge into
-   existing." The current script's entire idempotency strategy is the anti-pattern. That's the root
-   cause of both duplication AND drift.
-3. **Identify the guard's flaw.** `has_link_path` guards a *single pass*; a fresh process re-derives
-   targets and re-appends. The guard cannot make repeated applies idempotent. That's the smoking gun.
+## STEP 4 — TEST THE HYPOTHESIS (run before trusting)
+```bash
+# Confirm emitted tokens are NOT in STRUCTURAL_TAGS:
+grep -n "STRUCTURAL_TAGS" skills/vault-linking/scripts/link_notes.py
+# Confirm build_vocabulary folds front-matter tags into the pool:
+grep -n "def build_vocabulary" skills/vault-linking/scripts/link_notes.py
+# Confirm the drift tokens appear in run-2 content_tags vs run-1:
+python3 - << 'PY'
+import sys; sys.path.insert(0,"skills/vault-linking/scripts")
+import importlib.util
+spec = importlib.util.spec_from_file_location("ln","skills/vault-linking/scripts/link_notes.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print("STRUCTURAL_TAGS =", m.STRUCTURAL_TAGS)
+PY
+```
+If the hypothesis is confirmed, you have your root cause. If not, go back to STEP 3.
 
----
+## STEP 5 — FIX AT THE ROOT (minimal change), then RE-RUN STEP 1-4
+Fix target: exclude emitted structural/course tokens from the vocab pool so they can't
+drift as content tags (clean-slate recompute already established in plan 00).
+After fixing, RE-RUN the Step 1 reproduction. diff must be EMPTY.
 
-## PHASE 3 — Hypothesis & Testing
+## STEP 6 — VERIFY NO REGRESSIONS
+- Re-run full test suite (see 01-tdd-plan.md) — all GREEN.
+- Re-run reproduction on a copy of LIVE vault (never in place) — Comfort Index byte-identical.
+- Confirm no stop-word tags, module tags read <code_module-N>.
 
-- **H1 (duplication):** the co-tag wiring loop re-runs its append on every apply because the guard
-  matches on in-memory text that a fresh process re-derives. → Fix path: clean-slate recompute.
-- **H2 (drift):** tags are merged, never recomputed, so manual edits leave stale tags. → Fix path:
-  same — wipe + recompute.
-- **Test minimally:** confirm H1 by the Step 2 repro (count jumps). Confirm H2 by editing a tag,
-  re-running, and seeing the old tag persist. **One hypothesis at a time.** Don't fix both guesses
-  at once.
-- If 3+ micro-fixes fail, **stop and question the architecture** — the evidence here already points
-  to "incremental model is the wrong architecture; rebuild as recompute."
-
----
-
-## PHASE 4 — Implementation (hand-off, not execution)
-
-This debugging doc does **not** write the fix. It produces a **root-cause report** that becomes the
-RED tests in `01-tdd-plan.md`:
-
-1. **Create failing tests** for each confirmed failure mode (idempotency, module-tag-code,
-   stop-words, comfort-immutable, filters, intensity) — see `01-tdd-plan.md`.
-2. **Fix at the source:** rewrite `link_notes.py` to clean-slate recompute (per `00-overview.md` §2).
-3. **Verify:** whole test suite GREEN, then run against a live-vault copy, confirm Comfort Index
-   byte-identical.
-4. **If 3+ fixes fail:** the incremental model is fundamentally wrong — commit to the recompute
-   rewrite; don't bolt more guards on.
-
----
-
-## RED FLAGS (stop and return to Phase 1)
-
-- "Just add a `has_link_path` check and move on" — that's the masking behavior that already failed.
-- Fixing duplication by deduping the output instead of removing the recompute-merge.
-- "The live vault is fine, it's just the sample" — reproduce on a copy first, don't trust eyeballing.
-- Proposing a fix before the Step 2 repro shows the count jumping.
-
----
-
-## EVIDENCE TO RECORD (before claiming diagnosis)
-
-- [ ] Reproduction: link count after 1st vs 2nd apply on a live-vault copy (numbers).
-- [ ] Root cause: which stage explodes (guard / loop / merge) — with line numbers.
-- [ ] Drift: stale-tag persistence proof.
-- [ ] Commit to the model: clean-slate recompute (not another incremental patch).
-- [ ] Comfort Index snapshot before/after to prove immutability post-fix.
+## STEP 7 — LOG THE FINDINGS (before claiming done)
+Record in .status/status.md "## Done": root cause, proof commands + outputs, fix made,
+regression check result. DOCS MANDATORY: never leave docs stale.

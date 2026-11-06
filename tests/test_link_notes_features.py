@@ -169,13 +169,18 @@ class Test2ModuleTagEmbedsCode(Base):
         # Apply the script so front matter (and thus tags) is generated.
         run_script([self.vault])
         for rel in ["courses/COURSE123/module-1/overview.md",
-                    "courses/COURSE123/module-1/lessons/lesson-1.md",
-                    "courses/COURSE123/module-2/overview.md"]:
+                    "courses/COURSE123/module-1/lessons/lesson-1.md"]:
             tags = tags_in(rel)
             self.assertTrue(any(t == "course123_module-1" for t in tags),
                             f"{rel} should carry 'course123_module-1', got {tags}")
             self.assertNotIn("module-1", tags,
                              f"{rel} must NOT emit bare 'module-1' tag")
+        # module-2 file carries its own module tag, not module-1's.
+        tags2 = tags_in("courses/COURSE123/module-2/overview.md")
+        self.assertTrue(any(t == "course123_module-2" for t in tags2),
+                        f"module-2/overview.md should carry 'course123_module-2', got {tags2}")
+        self.assertNotIn("module-1", tags2,
+                         "module-2/overview.md must NOT carry a module-1 tag")
 
     def test_no_bare_module_tags_anywhere(self):
         run_script([self.vault])
