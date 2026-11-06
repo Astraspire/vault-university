@@ -46,9 +46,14 @@ STOP_WORDS = {
 
 COMFORT_REL = "profiles/user/comfort-levels/00-Comfort-Index.md"
 
+# VAULT is the *processed* copy under test (set to self.vault in setUp). The
+# read() helper reads it, never the pristine SAMPLE_VAULT source, so assertions
+# land on actual file changes made by link_notes.py.
+VAULT = SAMPLE_VAULT
+
 
 def read(rel):
-    with open(os.path.join(SAMPLE_VAULT, rel), encoding="utf-8") as f:
+    with open(os.path.join(VAULT, rel), encoding="utf-8") as f:
         return f.read()
 
 
@@ -82,6 +87,8 @@ class Base(unittest.TestCase):
         self._tmp = tempfile.mkdtemp(prefix="vault-link-feat-")
         self.vault = os.path.join(self._tmp, "vault")
         shutil.copytree(SAMPLE_VAULT, self.vault)
+        global VAULT
+        VAULT = self.vault  # read() helpers inspect the processed copy
 
     def tearDown(self):
         shutil.rmtree(self._tmp, ignore_errors=True)
@@ -278,12 +285,17 @@ class Test8IntensityMonotonic(Base):
         shutil.copytree(SAMPLE_VAULT, vault)
         args = [vault] + (extra_args or [])
         run_script(args)
+        # read()/link_lines() read the module-global VAULT; point it at the
+        # inline vault we just processed so the count reflects THIS run.
+        global VAULT
+        VAULT = vault
         total = 0
         for dp, _, fs in os.walk(vault):
             for f in fs:
                 if f.endswith(".md"):
                     rel = os.path.relpath(os.path.join(dp, f), vault)
                     total += len([l for l in read(rel).splitlines() if l.startswith("[[")])
+        VAULT = self.vault  # restore
         shutil.rmtree(tmp, ignore_errors=True)
         return total
 

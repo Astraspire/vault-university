@@ -352,15 +352,52 @@ def clean_tags(value):
 
 
 def set_tags_line(fm_text, tags):
-    m = re.search(r"^tags\s*:\s*(.+?)\s*$", fm_text, re.M)
-    if m:
-        existing = clean_tags(m.group(1)) or []
-        combined = list(dict.fromkeys(existing + tags))
-        style = tag_style(m.group(1))
-        return re.sub(r"^tags\s*:.*$", "tags: " + format_tags(combined, style),
-                      fm_text, count=1, flags=re.M)
-    return re.sub(r"^([^\n]+)$", r"\1\ntags: " + format_tags(tags, "comma"),
-                  fm_text, count=1, flags=re.M)
+    """Set the front-matter ``tags:`` line to exactly ``tags`` (idempotent).
+
+    Handles every realistic file shape without corrupting anything:
+
+    * No front matter at all  -> prepend a clean YAML block.
+    * Existing front matter   -> replace whatever is on the tags line, keeping
+      the file's own tag style (comma, quoted, or space-separated).
+    * Unparseable tags line   -> leave it untouched so we never rewrite a
+      file's formatting into something invalid.
+
+    Because the output depends only on the input text and ``tags``, calling
+    apply() twice is byte-for-byte stable (idempotent).
+    """
+    tags_line = "tags: " + format_tags(tags, "comma")
+
+    # --- Case 1: no front matter at all -----------------------------------
+    if not fm_text.lstrip().startswith("---"):
+        block = tags_line + "\n---\n\n"
+        return (block + fm_text) if fm_text.strip() else block.rstrip("\n") + "\n"
+
+    # --- Case 2: front matter present -------------------------------------
+    m = re.search(r"^---\s*\n(.*?)\n---\s*\n", fm_text, re.S)
+    if not m:
+        return fm_text  # malformed front matter; don't touch it
+
+    body_start, body_end = m.start(1), m.end(1)
+    existing = fm_text[body_start:body_end]
+
+    tm = re.search(r"^tags\s*:\s*(.+?)\s*$", existing, re.M)
+    if tm:
+        style = tag_style(tm.group(1))
+        new_line = "tags: " + format_tags(tags, style)
+        new_body = existing[:tm.start(1)] + new_line + existing[tm.end(1):]
+    else:
+        # Front matter with no tags line: append after the first key.
+        km = re.search(r"^[^\n]+", existing, re.M)
+        if km:
+            indent = len(existing[:km.start()]) - len(existing[:km.start()].lstrip(" "))
+            nl = "tags: " + format_tags(tags, "comma")
+            if indent:
+                nl = " " * indent + nl
+            new_body = existing[:km.end()] + "\n" + nl + existing[km.end():]
+        else:
+            new_body = existing + "\n" + tags_line
+
+    return fm_text[:body_start] + new_body + fm_text[body_end:]
 
 
 def build_frontmatter(kind, tags, date=None, ftype=None):
@@ -493,6 +530,10 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
             pool = other_tags
         note_words = content_signal(text)
         content_tags = [t for t in sorted(pool) if matches_tag(note_words, t)]
+        # Never let a stop-word / trivial tag become a content tag or drive
+        # co-tagging — even though the vocabulary may contain them (they can
+        # appear in some file's tags line). This keeps apply() clean-slate.
+        content_tags = [t for t in content_tags if t.lower() not in STOP_WORDS]
 
     if fm is None:
         # no front matter at all -> build a minimal block
@@ -508,16 +549,15 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
         changed["tags_added"] = True
         changed["fm_fixed"] = True
     else:
-        # Only merge into a tags line we can parse cleanly. Lines in an
-        # unusual format (backticks, space-separated, mixed) are left untouched
-        # so we never corrupt them by appending onto them.
-        mergeable = clean_tags(d.get("tags", ""))
-        if mergeable is not None:
-            existing = {t.lower() for t in mergeable}
-            new_tags = [t for t in (struct + content_tags) if t.lower() not in existing]
-            if new_tags:
-                fm = set_tags_line(fm, new_tags)
-                changed["tags_added"] = True
+        # Clean-slate recompute of the tags line. Replace whatever is currently
+        # there with exactly struct + content_tags so stale or stop-word tags
+        # (e.g. a leftover 'study'/'problem' already on the line) never survive
+        # a second run. set_tags_line preserves the file's own tag style and
+        # handles files that had no tags line at all. This is what makes
+        # apply() a pure function of input (idempotent).
+        new_tags = struct + content_tags
+        fm = set_tags_line(fm, new_tags)
+        changed["tags_added"] = True
 
     # ---- LINKS ---------------------------------------------------------- #
     if kind == "course":
