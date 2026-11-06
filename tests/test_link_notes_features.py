@@ -166,6 +166,8 @@ class Test1CleanSlateIdempotency(Base):
 # --------------------------------------------------------------------------- #
 class Test2ModuleTagEmbedsCode(Base):
     def test_module_tags_are_prefixed_with_code(self):
+        # Apply the script so front matter (and thus tags) is generated.
+        run_script([self.vault])
         for rel in ["courses/COURSE123/module-1/overview.md",
                     "courses/COURSE123/module-1/lessons/lesson-1.md",
                     "courses/COURSE123/module-2/overview.md"]:
@@ -176,13 +178,15 @@ class Test2ModuleTagEmbedsCode(Base):
                              f"{rel} must NOT emit bare 'module-1' tag")
 
     def test_no_bare_module_tags_anywhere(self):
+        run_script([self.vault])
         for dp, _, fs in os.walk(self.vault):
             for f in fs:
                 if f.endswith(".md"):
                     rel = os.path.relpath(os.path.join(dp, f), self.vault)
                     for t in tags_in(rel):
-                        self.assertNotMatch(
-                            t, r"^module-\d+$",
+                        # bare module-N tag (no course code) must never be emitted
+                        self.assertFalse(
+                            re.fullmatch(r"module-\d+", t),
                             f"{rel} emits bare module tag '{t}'",
                         )
 

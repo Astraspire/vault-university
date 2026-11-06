@@ -649,6 +649,12 @@ def main():
         if not in_scope(rel):
             continue
         kind, course, module, ftype = classify(rel)
+        # Comfort Index is sacred: never read, tagged, linked, or written. This
+        # guarantees it stays byte-identical no matter what CRLF/LF shape the
+        # file has, and it is kept out of the co-tagging web entirely (it never
+        # appears in tag_to_files below).
+        if kind == "comfort":
+            continue
         res = process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_tags)
         if res:
             results.append(res)
