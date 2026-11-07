@@ -25,10 +25,11 @@ specific course is hard-coded):
      - every bare-title [[Link]] in the vault is resolved to [[path|Link]] when it
        points to exactly one real file; unresolved titles are left untouched.
 
-The tagging + linking is computed CLEAN-SLATE on every run: existing managed tags
-and managed co-links are stripped first, then recomputed from the current file
-content. This makes apply a pure function of input - running it again changes
-nothing (idempotent), and corrupt/extra managed tags are reset to canonical.
+The tagging + linking is computed CLEAN-SLATE on every run: existing managed
+tags and managed body co-links are stripped first, then recomputed from the
+current file content. This makes apply a pure function of input - running it
+again changes nothing (idempotent), and corrupt/extra managed tags and links
+are reset to canonical.
 
 Run:
     python3 link_notes.py <VAULT_ROOT> --dry-run              # report only, no writes
@@ -443,6 +444,48 @@ def build_frontmatter(kind, tags, date=None, ftype=None):
 # --------------------------------------------------------------------------- #
 # Links
 # --------------------------------------------------------------------------- #
+# Path-style link: [[...|path]] or [[path]]. Every link this script EMITS is
+# path-style (the writer only ever writes [[path|Label]]), so a path-style link
+# in a file is one THIS SCRIPT wrote -- not a hand-written user link. Bare-title
+# links ([[note-1]]) are the exception: they carry no "/", so they may be
+# hand-written and are preserved.
+PATH_LINK = re.compile(r"\[\[[^\]|\]\n]*\/[^[\]\n]*\]\]")
+
+
+def clean_body(body):
+    """Strip every managed (path-style) [[link]] from the body, then resolve any
+    remaining bare-title links to [[path|title]].
+
+    This is the LINK analogue of the tag clean-slate: just as we never keep a
+    stale managed tag, we never keep a stale managed link. Stripping the
+    path-style links first means the link section below REGENERATES them from
+    scratch, so the body becomes a PURE FUNCTION of the file content -- running
+    apply() again changes nothing (idempotent), and corrupt/extra managed links
+    (e.g. an injected [[...|bogus-link]]) are reset to canonical.
+
+    Bare-title links (no "/" in the target) are preserved verbatim: they are
+    the only form a user might hand-write, and resolving them here (instead of
+    dropping them) keeps Test 5 -- no dangling bare-title links -- meaningful.
+    """
+    # 1) Drop every path-style link. These are all script-emitted (or injected);
+    #    bare-title links have no "/" and are untouched by this pattern.
+    body = PATH_LINK.sub("", body)
+    # Collapse the blank lines left behind so a file with N managed links doesn't
+    # accumulate N-1 trailing blank lines across runs (a different kind of drift).
+    body = re.sub(r"\n[ \t]*(?:\n[ \t]*)+", "\n\n", body)
+    # 2) Resolve any surviving bare-title links to their canonical path form.
+    def resolve(m):
+        title = m.group(1).strip()
+        if "/" in title:
+            return m.group(0)
+        dest = bmap.get(re.sub(r"[^a-z0-9]", "", title.lower()))
+        if dest and dest != rel:
+            return "[[%s|%s]]" % (dest, title)
+        return m.group(0)
+    body = BARE_LINK.sub(resolve, body)
+    return body
+
+
 def has_link_path(text, target_rel):
     """Idempotency guard: is this file already linked to target_rel?
     The writer emits path-style links ([[path|Label]]), so we must match those
@@ -454,13 +497,20 @@ def has_link_path(text, target_rel):
 
 
 def insert_co_links(new_text, link_lines):
-    """Prepend co-tagging [[links]] right after the front-matter block."""
+    """Prepend co-tagging [[links]] right after the front-matter block.
+
+    Idempotency note: we lstrip() the body's leading newlines and always re-add
+    exactly one blank line (the block's trailing \n\n) between the closing `---`
+    and the first link. It does not matter whether the body previously started
+    with links (leading \n\n\n...) or had none at all (leading \n); both collapse
+    to the same output, so this function is a pure function of its input."""
     if not link_lines:
         return new_text
     block = "\n\n".join(link_lines) + "\n\n"
     m = FRONT_MATTER.match(new_text)
     if m:
-        return new_text[:m.end()] + block + new_text[m.end():].lstrip("\n")
+        body = new_text[m.end():].lstrip("\n")
+        return new_text[:m.end()] + block + body
     return block + new_text.lstrip("\n")
 
 
@@ -592,6 +642,14 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
         changed["tags_added"] = True
 
     # ---- LINKS ---------------------------------------------------------- #
+    # Clean-slate the body's managed links first (analogous to the tag clean-slate):
+    # strip every path-style link this script emits, then resolve any surviving
+    # bare-title links. After this `body` carries NO managed links, so the section
+    # below regenerates them from scratch -- the link set is a pure function of
+    # input (idempotent) and corrupt/injected links never survive.
+    if kind != "comfort":
+        body = clean_body(body)
+
     if kind == "course":
         target = module_overview(root, course, module)
         if target and target != rel and exists(root, target) and not has_link_path(body, target):
@@ -608,39 +666,20 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
                 changed["links"].append("[[%s|%s]]" % (prob, name))
                 changed["links_added"] += 1
 
-    # resolve dangling bare-title links anywhere in this file
-    n_dangling = 0
-
-    def resolve_title(m):
-        nonlocal n_dangling
-        title = m.group(1).strip()
-        if "/" in title:
-            return m.group(0)
-        dest = bmap.get(re.sub(r"[^a-z0-9]", "", title.lower()))
-        if dest and dest != rel:
-            n_dangling += 1
-            return "[[%s|%s]]" % (dest, title)
-        return m.group(0)
-
-    new_body = BARE_LINK.sub(resolve_title, body)
-    if n_dangling:
-        changed["links_added"] += n_dangling
-        for m in BARE_LINK.finditer(new_body):
-            title = m.group(1).strip()
-            if "/" not in title:
-                changed["links"].append("resolved: %s" % title)
+    # Bare-title links were already resolved inside clean_body() (for non-comfort
+    # files) or are hand-written/foreign (comfort files, which we never touch).
+    # `body` now holds the final link set; keep it in `new_body` so BOTH branches
+    # below assemble output identically.
+    new_body = body
 
     changed["content_tags"] = content_tags
-    if fm is not None:
-        # front matter already existed: it was never in `body`, so it stays
-        # leading naturally and the links were prepended to body only.
-        changed["new_text"] = "---\n" + fm + "\n---\n" + new_body
-    elif new_fm is not None:
-        # front matter was freshly built (file had none): now that every link
-        # has been prepended to body, wrap the leading block once and only.
-        changed["new_text"] = new_fm + "\n---\n\n" + new_body.lstrip("\n")
-    else:
-        changed["new_text"] = new_body
+    # UNIFIED ASSEMBLY: every branch emits `fm_block + "\n---\n\n" + new_body`,
+    # so a file that had no front matter and one that did produce byte-identical
+    # output. `new_body` (with links already prepended) always sits right after
+    # the closing `---`, separated by exactly one blank line; insert_co_links()
+    # then prepends the co-link block to this same body shape, so f(f(x)) == f(x).
+    fm_block = new_fm if new_fm is not None else "---\n" + fm
+    changed["new_text"] = fm_block + "\n---\n\n" + new_body.lstrip("\n")
     return changed
 
 
