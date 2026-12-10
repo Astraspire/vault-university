@@ -43,7 +43,7 @@ Four skills, in `skills/`. They form one pipeline — each calls the next, and t
 
 | Skill | Version | What it does |
 | --- | --- | --- |
-| **vault-course-builder** | 1.0.0 | Builds lessons, problems, assignments, and module indexes from a subjects/themes outline — plus a time frame and your level — into the vault's course structure, and seeds the Comfort Index. The model sources the actual teaching material itself; see [Importing a course](#user-workflow--import-teach-traverse). |
+| **vault-course-builder** | 1.0.0 | Builds lessons, problems, assignments, and module indexes from a subjects/themes outline — plus a time frame — into the vault's course structure, and seeds the Comfort Index. The model sources the actual teaching material itself and adapts to the learner from the vault profile; see [Importing a course](#user-workflow--import-teach-traverse). |
 | **vault-professor** | 1.0.0 | Teaches any course to any learner. Reads the Comfort Index first so it bridges from what you already hold, owns the lesson plan and pacing, and updates your comfort tiers as you grow. |
 | **vault-linking** | 4.0.0 | Tags and links **every** file in the vault — courses, concepts, logs, people, profiles — so nothing is orphaned. The wiring step; see [How linking works](#how-linking-works). |
 | **vault-xlog** | 1.0.0 | Logs each day's session to `xlog/YYYY/MM/YYYY-MM-DD.md`, so the trail of what was taught — and where you stand — survives across sessions and restarts. |
@@ -146,9 +146,10 @@ The Comfort Index is never touched by linking — that file belongs to teaching,
 ## User workflow — import, teach, traverse
 
 **1. Import course material.**
-Tell your agent what to build, in one line: **"Build a course on \[topic\] for \[who you are\]
-(current level, what you already know, your goal) over \[time frame\]."** That phrasing is the
-whole ask — the builder handles the rest.
+Tell your agent what to build, in one line: **"Build a course on \[topic\] over \[time frame\]."**
+That's the whole ask. The agent already knows who you are — it reads your profile and the Comfort
+Index from the vault — so it adapts the course to your level and bridges from what you already
+know without being told.
 
 What counts as source material:
 
