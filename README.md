@@ -43,7 +43,7 @@ Four skills, in `skills/`. They form one pipeline — each calls the next, and t
 
 | Skill | Version | What it does |
 | --- | --- | --- |
-| **vault-course-builder** | 1.0.0 | Builds lessons, problems, assignments, and module indexes from any source material (textbook, slides, PDF, syllabus, notes) into the vault's course structure, and seeds the Comfort Index. |
+| **vault-course-builder** | 1.0.0 | Builds lessons, problems, assignments, and module indexes from a subjects/themes outline — plus a time frame and your level — into the vault's course structure, and seeds the Comfort Index. The model sources the actual teaching material itself; see [Importing a course](#user-workflow--import-teach-traverse). |
 | **vault-professor** | 1.0.0 | Teaches any course to any learner. Reads the Comfort Index first so it bridges from what you already hold, owns the lesson plan and pacing, and updates your comfort tiers as you grow. |
 | **vault-linking** | 4.0.0 | Tags and links **every** file in the vault — courses, concepts, logs, people, profiles — so nothing is orphaned. The wiring step; see [How linking works](#how-linking-works). |
 | **vault-xlog** | 1.0.0 | Logs each day's session to `xlog/YYYY/MM/YYYY-MM-DD.md`, so the trail of what was taught — and where you stand — survives across sessions and restarts. |
@@ -146,8 +146,22 @@ The Comfort Index is never touched by linking — that file belongs to teaching,
 ## User workflow — import, teach, traverse
 
 **1. Import course material.**
-Point **vault-course-builder** at your source. It builds lessons, problems, assignments, and
-module indexes into `courses/{CODE}/module-N/` and seeds the Comfort Index.
+Tell your agent what to build, in one line: **"Build a course on \[topic\] for \[who you are\]
+(current level, what you already know, your goal) over \[time frame\]."** That phrasing is the
+whole ask — the builder handles the rest.
+
+What counts as source material:
+
+- **A subjects/themes document works best.** A Markdown file listing the subtopics and themes you
+  want covered is the ideal input. The model builds the course *from the subjects, not from
+  supplied content* — it finds and sources the actual teaching material itself.
+- **Extra content helps, when you have the rights to it.** Your own notes, slides you wrote, or
+  materials you're licensed to share can be included alongside the subjects list — but don't feed
+  in copyrighted textbooks or course material you don't own. The subjects-driven design exists
+  precisely so the course is built fresh rather than copied from someone else's book.
+
+The builder turns whatever you give it into lessons, problems, assignments, and module indexes in
+`courses/{CODE}/module-N/`, and seeds the Comfort Index.
 
 **2. Teach / study.**
 Have **vault-professor** teach you. It reads the Comfort Index first — it already knows what you
