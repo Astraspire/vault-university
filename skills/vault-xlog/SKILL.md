@@ -4,7 +4,7 @@ description: Log daily sessions to the vault xLog format (one file per day, orga
 
 metadata:
   author: Danny Fetter
-  version: "2.0.0"
+  version: "2.2.0"
 ---
 
 # Vault XLog Skill
@@ -24,67 +24,40 @@ Log daily sessions to the vault xLog format. This is the vault-specific logging 
 If any of those skills runs, run `vault-xlog` too — the trail is what makes the vault persist across
 sessions. Log last, after the work is done and (for builder/professor) the course is linked.
 
-## Two modes — pick the one your platform uses
+## THE LOGGING STANDARD — link together with logging
 
-### Open WebUI (default, recommended)
+Logging and linking run together: every xLog entry is accompanied by the `vault-linking` skill.
+After writing an entry, run vault-linking to tag and wire up every note or change the session
+produced, so notes, links, and the Comfort Index stay connected. The professor and course-builder
+skills follow the same pattern — they run vault-linking before/around their logging.
 
-On Open WebUI the **Log Session action button** is the canonical logging method. It is
-**user-driven**: the user presses the button and the action writes the entry. The AI **never
-writes** xLog entries on this platform — it only **suggests** logging at meaningful milestones
-(session end, major change, course completion). No automatic logging, no reflexive append.
+## THE LOGGING STANDARD — follow each line exactly
 
-The action button lives in the Open WebUI workspace (interface). Its source is maintained in
-`open-webui-actions/xlog_entry_button.py` within this repo.
+These rules are the correct way to timestamp, order, and insert session entries. Follow each line
+exactly.
 
-To use it:
-1. Install the action in Open WebUI (Tools → Functions → add from the repo file).
-2. Set the UserValves: `vault_path`, `terminal_url`, `terminal_api_key`, `zone`.
-3. Press the button whenever you want to log. The AI will suggest it at milestones.
+### 1. TIMESTAMP ZONE — the vault's configured zone is the source of truth
 
-### Other platforms (manual fallback)
-
-When not on Open WebUI, log manually following the protocol below. This is the only option
-for users who do not have Open WebUI — automatic logging is an Open WebUI feature.
-
-## THE LOGGING STANDARD — MUST link, not "should"
-
-Logging without linking leaves the vault disconnected — orphaned notes, dangling links, a Comfort
-Index that no longer reflects what's actually wired together. So when you log, you **must** also run
-the `vault-linking` skill to tag and wire up every note or change your session produced. Every xLog
-entry is accompanied by vault-linking. The professor and course-builder skills are written this way
-— they run vault-linking before/around their logging; you follow the same pattern. Log and link
-together, every time.
-
-## THE LOGGING STANDARD — read every time, no exceptions
-
-These rules are the ONLY correct way to timestamp, order, and insert session entries. There is
-no ambiguity. If you are not following each line exactly, you are logging wrong.
-
-### 1. TIMESTAMP ZONE — always the vault's configured zone
-
-The server clock is the wrong source of truth. The vault's configured zone is set during setup
-(detected once, then recorded in `VAULT_ROOT/_templates/VAULT-CONFIG.md`). Compute the correct
-time with:
+The vault's configured zone is set during setup (detected once, then recorded in
+`VAULT_ROOT/_templates/VAULT-CONFIG.md`). Compute the correct time with:
 
 ```bash
 TZ="<VAULT_TZ>" date "+%Y-%m-%d %H:%M %Z"
 ```
 
-- If no vault zone is recorded yet, detect the system's local zone with `date +%Z` and record
-  it in `VAULT_ROOT/_templates/VAULT-CONFIG.md`, then use it.
-- The `date` field in the filename and the `HH:MM` in the session bullet BOTH come from this
-  command — NOT from `date` alone, NOT from the system prompt's stated time (the system clock
-  can be wrong; the `TZ=... date` command is the source of truth).
-- If the vault-zone date from the command differs from what you assumed, USE THE COMMAND'S DATE.
-  This is the #1 cause of wrong-file logging.
+- If `VAULT-CONFIG.md` is missing the zone: detect the system's local zone with `date +%Z`,
+  record it in `VAULT_ROOT/_templates/VAULT-CONFIG.md`, then use it.
+- The `date` field in the filename and the `HH:MM` in the session bullet both come from the
+  `TZ=... date` command above — the source of truth for every timestamp.
+- When the command's date differs from an assumed date, use the command's date.
 
-### 2. FILE PATH — derived from the vault-zone date, not the server date
+### 2. FILE PATH — built from the vault-zone date
 
 - Path: `VAULT_ROOT/xlog/YYYY/MM/YYYY-MM-DD.md`
 - The `YYYY-MM-DD` is the vault-zone date from Step 1.
-- If the file does not exist, create it with the exact front-matter + structure below.
+- If the file is missing, create it with the exact front-matter + structure below.
 
-### 3. FILE STRUCTURE (create only if the file does not exist)
+### 3. FILE STRUCTURE (create when the file is missing)
 
 ```markdown
 ---
@@ -109,32 +82,31 @@ tags: [xlog, daily]
 - [HH:MM TZ] Session N — <brief description>
 ```
 
-- `HH:MM` = 24-hour time from the vault-zone date command. No seconds. No AM/PM.
+- `HH:MM` = 24-hour time from the vault-zone date command.
 - `Session N` = the next integer after the highest session number already in the file. Count
-  existing `Session N` bullets. If none exist yet, N = 1.
-- `<brief description>` = what actually happened, in factual terms. No narration, no emotional
-  filler.
+  existing `Session N` bullets. If the file is new, N = 1.
+- `<brief description>` = what actually happened, in factual, plain terms.
 
 ### 5. INSERTION — append under `## Sessions`, keep chronological order
 
 - Find the `## Sessions` header in the file.
-- Insert the new bullet as the LAST bullet under `## Sessions` (append).
-- If the file already has entries out of chronological order, insert the new entry in its
-  correct time position (after the last entry whose timestamp is earlier, before any entry whose
-  timestamp is later). Place it correctly.
-- Only add the new bullet; leave existing entries untouched.
+- Append the new bullet as the LAST bullet under `## Sessions`.
+- If existing entries are out of chronological order, place the new entry in its correct time
+  position (after the last entry whose timestamp is earlier, before any entry whose timestamp is
+  later).
+- The edit adds only the new bullet; existing entries stay exactly as they are.
 
 ### 6. SESSION NUMBERING — global per-day counter
 
 - Session numbers increment across the entire day file. If the last entry is `Session 20`, the
   next is `Session 21`.
-- Increment session numbers across the entire day file, keeping each number unique.
+- Each session number in the day file is unique.
 
 ## APPENDING A SESSION (step-by-step)
 
 1. Run `TZ="<VAULT_TZ>" date "+%Y-%m-%d %H:%M %Z"` — record the vault-zone date and time.
 2. Build the path `VAULT_ROOT/xlog/YYYY/MM/YYYY-MM-DD.md` from that date.
-3. Check if the file exists. If not, create it with the structure in Step 3.
+3. Check if the file exists. If missing, create it with the structure in Step 3.
 4. Count existing `Session N` bullets. The new number = highest + 1.
 5. Append the bullet under `## Sessions` in correct chronological position (usually last).
 
