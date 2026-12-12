@@ -1,45 +1,33 @@
 # Vault University
 
-A portable skill package that turns any AI agent into a **private university** for you: it builds
-course material into an [Obsidian](#what-is-obsidian) vault, teaches you from it, tracks exactly
-what you know (and how well), and keeps a complete, linked record of every session.
+A portable skill package that turns any AI agent into a **private university** for you: it builds course material into an [Obsidian](#what-is-obsidian) vault, teaches you from it, tracks exactly what you know (and how well), and keeps a complete, linked record of every session.
 
-It works with any harness — API key, local model, or cloud model. There are no hard-coded paths,
-no course codes, and no personal data baked in: you set it up once against your own vault, and
-your agent runs it from then on.
+It works with any harness — API key, local model, or cloud model. There are no hard-coded paths, no course codes, and no personal data baked in: you set it up once against your own vault, and your agent runs it from then on.
 
----
+* * *
 
 ## Why a vault?
 
-A **vault** is just a folder of plain Markdown files that you fully own — no cloud lock-in, no
-proprietary format, works offline. That is the whole trick: because everything is text in a
-folder, your agent can read it, write to it, link it, and keep a clean history of it via git.
+A **vault** is just a folder of plain Markdown files that you fully own — no cloud lock-in, no proprietary format, works offline. That is the whole trick: because everything is text in a folder, your agent can read it, write to it, link it, and keep a clean history of it via git.
 
-The payoff is a **second brain**. Courses track what you're learning, the **Comfort Index** tracks
-what you actually know, the xLog tracks the timeline, and profiles track your life — people,
-preferences, projects. Because it all links together, your agent can explain a new concept by
-bridging from something you already understand. The graph isn't decoration; it's a map of how you
-think.
+The payoff is a **second brain**. Courses track what you're learning, the **Comfort Index** tracks what you actually know, the xLog tracks the timeline, and profiles track your life — people, preferences, projects. Because it all links together, your agent can explain a new concept by bridging from something you already understand. The graph isn't decoration; it's a map of how you think.
 
 ### What is Obsidian?
 
-[Obsidian](https://obsidian.md) is a free note-taking app that opens a folder of Markdown files as
-a vault. You don't need to use it daily — it's the viewer and editor the vault lives in, and its
-**Graph View** lets you see every concept, lesson, person, and session connected.
+[Obsidian](https://obsidian.md) is a free note-taking app that opens a folder of Markdown files as a vault. You don't need to use it daily — it's the viewer and editor the vault lives in, and its **Graph View** lets you see every concept, lesson, person, and session connected.
 
-- Desktop (Windows, macOS, Linux): <https://obsidian.md/download>
-- Mobile (iOS, Android): App Store / Google Play, search "Obsidian"
+*   Desktop (Windows, macOS, Linux): [https://obsidian.md/download](https://obsidian.md/download)
+    
+*   Mobile (iOS, Android): App Store / Google Play, search "Obsidian"
+    
 
-Setup: install Obsidian, click **Create a new vault**, and that folder becomes `VAULT_ROOT` — the
-root everything else hangs off of.
+Setup: install Obsidian, click **Create a new vault**, and that folder becomes `VAULT_ROOT` — the root everything else hangs off of.
 
----
+* * *
 
 ## What's in the box
 
-Four skills, in `skills/`. They form one pipeline — each calls the next, and they all log to
-`vault-xlog`:
+Four skills, in `skills/`. They form one pipeline — each calls the next, and they all log to `vault-xlog`:
 
 | Skill | Version | What it does |
 | --- | --- | --- |
@@ -50,19 +38,17 @@ Four skills, in `skills/`. They form one pipeline — each calls the next, and t
 
 Supporting references (teaching methods, comfort assessment, templates) ship alongside each skill.
 
----
+* * *
 
 ## Install
 
-All four skills install with the standard agent-skills installer (Vercel Labs `skills` CLI, run
-via `npx`):
+All four skills install with the standard agent-skills installer (Vercel Labs `skills` CLI, run via `npx`):
 
 ```bash
 npx skills add Astraspire/vault-university -y
 ```
 
-That fetches the repo, discovers every `SKILL.md` under `skills/`, and installs all four skills
-into your agent's skills directory. It symlinks by default, so updates flow through automatically.
+That fetches the repo, discovers every `SKILL.md` under `skills/`, and installs all four skills into your agent's skills directory. It symlinks by default, so updates flow through automatically.
 
 **Scope & agent options**
 
@@ -74,19 +60,20 @@ into your agent's skills directory. It symlinks by default, so updates flow thro
 | `npx skills add Astraspire/vault-university --skill vault-xlog` | Install only selected skills. |
 | `npx skills add Astraspire/vault-university --all` | Install every skill to every agent (`--skill '*' --agent '*' -y`). |
 
-> **Tip — preview first.** See what a repo contains before installing:
-> `npx skills add Astraspire/vault-university -l`
+> **Tip — preview first.** See what a repo contains before installing: `npx skills add Astraspire/vault-university -l`
 
 ### Prerequisites
 
-1. **An Obsidian vault** — any folder you open in Obsidian. This is where `VAULT_ROOT` lives.
-2. **A git repository** — make the vault a git repo so every session is versioned and backed up
-   (`git init` if it isn't yet).
-3. **An AI agent / harness** — anything that can run skills: API key, local model, or cloud model.
+1.  **An Obsidian vault** — any folder you open in Obsidian. This is where `VAULT_ROOT` lives.
+    
+2.  **A git repository** — make the vault a git repo so every session is versioned and backed up (`git init` if it isn't yet).
+    
+3.  **An AI agent / harness** — anything that can run skills: API key, local model, or cloud model.
+    
 
 After installing, have your agent read `SETUP.md` and follow it to scaffold the vault skeleton.
 
----
+* * *
 
 ## The vault layout
 
@@ -108,32 +95,31 @@ VAULT_ROOT/
 └── 00-Index.md                        # landing note tying the vault together
 ```
 
-- **xLog** — the conversational timeline. One file per day, organized by year/month.
-- **Courses** — indexed + tagged course content, cross-linked and comfort-tagged.
-- **Comfort Index** — a real-time map of everything you know and how well, across every topic.
-  New topics start at `planned`; tiers move up as you study them. This file is the spine of the
-  whole system — the builder seeds it, the professor updates it, and vault-linking never touches
-  it.
-- **Concepts** — material uncovered while teaching, logged on the fly.
-- **Profiles** — your profile and the people in your life.
+*   **xLog** — the conversational timeline. One file per day, organized by year/month.
+    
+*   **Courses** — indexed + tagged course content, cross-linked and comfort-tagged.
+    
+*   **Comfort Index** — a real-time map of everything you know and how well, across every topic. New topics start at `planned`; tiers move up as you study them. This file is the spine of the whole system — the builder seeds it, the professor updates it, and vault-linking never touches it.
+    
+*   **Concepts** — material uncovered while teaching, logged on the fly.
+    
+*   **Profiles** — your profile and the people in your life.
+    
 
----
+* * *
 
 ## How linking works
 
-`vault-linking` is the wiring step, and its script (`scripts/link_notes.py`) follows one strict
-contract so results never drift between runs:
+`vault-linking` is the wiring step, and its script (`scripts/link_notes.py`) follows one strict contract so results never drift between runs:
 
-- **Strip-first rebuild.** Every run strips all `[[wikilinks]]` and the `tags:` front-matter line
-  from every note, then rebuilds them from scratch — tags come only from the vault-wide vocabulary,
-  and links are re-derived from actual content. What you wrote by hand is re-computed, not frozen;
-  that's what makes the graph trustworthy.
-- **Fixed point.** One invocation iterates until a pass changes nothing, so a single run reaches
-  the same state as repeated runs. A second run writes zero files (byte-idempotent).
-- **Three intensities.** Co-link density is a flag: `low` (3 co-links/note), `medium` (6,
-  default), `high` (20). Your pick controls how densely the graph weaves.
-- **Atomic and safe.** Writes use temp-file + rename; a failing file is reported while the rest
-  of the vault still succeeds. `--dry-run` previews without writing.
+*   **Strip-first rebuild.** Every run strips all `[[wikilinks]]` and the `tags:` front-matter line from every note, then rebuilds them from scratch — tags come only from the vault-wide vocabulary, and links are re-derived from actual content. What you wrote by hand is re-computed, not frozen; that's what makes the graph trustworthy.
+    
+*   **Fixed point.** One invocation iterates until a pass changes nothing, so a single run reaches the same state as repeated runs. A second run writes zero files (byte-idempotent).
+    
+*   **Three intensities.** Co-link density is a flag: `low` (3 co-links/note), `medium` (6, default), `high` (20). Your pick controls how densely the graph weaves.
+    
+*   **Atomic and safe.** Writes use temp-file + rename; a failing file is reported while the rest of the vault still succeeds. `--dry-run` previews without writing.
+    
 
 ```bash
 python3 link_notes.py [VAULT_ROOT] [--dry-run] [--intensity low|medium|high]
@@ -141,84 +127,64 @@ python3 link_notes.py [VAULT_ROOT] [--dry-run] [--intensity low|medium|high]
 
 The Comfort Index is never touched by linking — that file belongs to teaching, not wiring.
 
----
+* * *
 
 ## User workflow — import, teach, traverse
 
-**1. Import course material.**
-Tell your agent what to build, in one line: **"Build a course on \[topic\] over \[time frame\]."**
-That's the whole ask. The agent already knows who you are — it reads your profile and the Comfort
-Index from the vault — so it adapts the course to your level and bridges from what you already
-know without being told.
+**1\. Import course material.** Tell your agent what to build, in one line: **"Build a course on \[topic\] over \[time frame\]."** That's the whole ask. The agent already knows who you are — it reads your profile and the Comfort Index from the vault — so it adapts the course to your level and bridges from what you already know without being told.
 
 What counts as source material:
 
-- **A subjects/themes document works best.** A Markdown file listing the subtopics and themes you
-  want covered is the ideal input. The model builds the course *from the subjects, not from
-  supplied content* — it finds and sources the actual teaching material itself.
-- **Extra content helps, when you have the rights to it.** Your own notes, slides you wrote, or
-  materials you're licensed to share can be included alongside the subjects list — but don't feed
-  in copyrighted textbooks or course material you don't own. The subjects-driven design exists
-  precisely so the course is built fresh rather than copied from someone else's book.
+*   **A subjects/themes document works best.** A Markdown file listing the subtopics and themes you want covered is the ideal input. The model builds the course _from the subjects, not from supplied content_ — it finds and sources the actual teaching material itself.
+    
+*   **Extra content helps, when you have the rights to it.** Your own notes, slides you wrote, or materials you're licensed to share can be included alongside the subjects list — but don't feed in copyrighted textbooks or course material you don't own. The subjects-driven design exists precisely so the course is built fresh rather than copied from someone else's book.
+    
 
-The builder turns whatever you give it into lessons, problems, assignments, and module indexes in
-`courses/{CODE}/module-N/`, and seeds the Comfort Index.
+The builder turns whatever you give it into lessons, problems, assignments, and module indexes in `courses/{CODE}/module-N/`, and seeds the Comfort Index.
 
-**2. Teach / study.**
-Have **vault-professor** teach you. It reads the Comfort Index first — it already knows what you
-hold comfortably and bridges new ideas from there — and updates your tiers as you grow. Ask
-questions, ask it to go deeper, ask it to re-check your understanding.
+**2\. Teach / study.** Have **vault-professor** teach you. It reads the Comfort Index first — it already knows what you hold comfortably and bridges new ideas from there — and updates your tiers as you grow. Ask questions, ask it to go deeper, ask it to re-check your understanding.
 
-**3. Keep it wired.**
-**vault-linking** runs after every build and every teaching session, so no lesson, concept, person,
-or session is orphaned. If notes ever feel disconnected, run it to re-wire the graph.
+**3\. Keep it wired. vault-linking** runs after every build and every teaching session, so no lesson, concept, person, or session is orphaned. If notes ever feel disconnected, run it to re-wire the graph.
 
-**4. Log the session.**
-**vault-xlog** records every session to the daily file, so progress persists across sessions and
-restarts — a new agent instance picks up exactly where the last one left off.
+**4\. Log the session. vault-xlog** records every session to the daily file, so progress persists across sessions and restarts — a new agent instance picks up exactly where the last one left off.
 
-**Traverse your vault.**
-Open `VAULT_ROOT` in Obsidian and use **Graph View** to explore how everything connects. The
-Comfort Index is your dashboard — open it to see your current understanding at a glance. And
-because everything is linked, asking "how does this relate to what I already know?" surfaces the
-real connections in the graph. That's the second-brain payoff.
+**Traverse your vault.** Open `VAULT_ROOT` in Obsidian and use **Graph View** to explore how everything connects. The Comfort Index is your dashboard — open it to see your current understanding at a glance. And because everything is linked, asking "how does this relate to what I already know?" surfaces the real connections in the graph. That's the second-brain payoff.
 
----
+* * *
 
 ## How the pieces fit together
 
-1. **vault-course-builder** builds course content from source material into `courses/`.
-2. **vault-linking** wires the new course into the entire vault — tags it, links the course index
-   to the Comfort Index, resolves dangling links, connects related concepts and people.
-3. **vault-professor** teaches that content, reading the Comfort Index to know what you already
-   hold, and updates your comfort tiers as understanding grows.
-4. **vault-xlog** records every session so the trail — and where you stand right now — persists.
+1.  **vault-course-builder** builds course content from source material into `courses/`.
+    
+2.  **vault-linking** wires the new course into the entire vault — tags it, links the course index to the Comfort Index, resolves dangling links, connects related concepts and people.
+    
+3.  **vault-professor** teaches that content, reading the Comfort Index to know what you already hold, and updates your comfort tiers as understanding grows.
+    
+4.  **vault-xlog** records every session so the trail — and where you stand right now — persists.
+    
 
-The Comfort Index is the spine: the builder seeds it, the professor updates it, the xLog records
-the journey, and vault-linking keeps the whole graph connected so it all stays reachable.
+The Comfort Index is the spine: the builder seeds it, the professor updates it, the xLog records the journey, and vault-linking keeps the whole graph connected so it all stays reachable.
 
----
+* * *
 
 ## Where the paths go
 
-This package uses `VAULT_ROOT/` as a placeholder for wherever your vault lives. It is the folder
-you open in Obsidian and the root of the git repo holding your `xlog/` and `courses/`. The real
-path is recorded once during setup in `VAULT_ROOT/_templates/VAULT-CONFIG.md` — the skills read
-it from there and never guess.
+This package uses `VAULT_ROOT/` as a placeholder for wherever your vault lives. It is the folder you open in Obsidian and the root of the git repo holding your `xlog/` and `courses/`. The real path is recorded once during setup in `VAULT_ROOT/_templates/VAULT-CONFIG.md` — the skills read it from there and never guess.
 
----
+* * *
 
 ## Design principles
 
-- **You own everything.** Plain Markdown, local folder, your git repo. No cloud, no lock-in.
-- **Generic by construction.** Any course, any learner, any vault — nothing personal or
-  course-specific is hard-coded; scripts discover the vault's state at run time.
-- **Honest state tracking.** The Comfort Index reflects what you actually demonstrate, not what
-  was covered. "Taught" and "understood" are different tiers, and the vault knows the difference.
-- **Idempotent wiring.** Links and tags are re-derived from content every run, so the graph can
-  never rot between sessions.
+*   **You own everything.** Plain Markdown, local folder, your git repo. No cloud, no lock-in.
+    
+*   **Generic by construction.** Any course, any learner, any vault — nothing personal or course-specific is hard-coded; scripts discover the vault's state at run time.
+    
+*   **Honest state tracking.** The Comfort Index reflects what you actually demonstrate, not what was covered. "Taught" and "understood" are different tiers, and the vault knows the difference.
+    
+*   **Idempotent wiring.** Links and tags are re-derived from content every run, so the graph can never rot between sessions.
+    
 
----
+* * *
 
 ## License
 
