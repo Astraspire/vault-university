@@ -1,7 +1,7 @@
 """
 title: xLog Session
 author: Danny Fetter
-version: 0.0.3
+version: 0.0.4
 description: Log the current chat session to the vault xLog with model-summarized state changes and Approve/Deny/Revise confirmation. Writes via the Open Terminal API so the file lands in the terminal's filesystem.
 icon_url: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMDdhNWYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI0IiB5PSIzIiB3aWR0aD0iMTYiIGhlaWdodD0iMTgiIHJ4PSIyIi8+PHBhdGggZD0iTTggM3YxOCIvPjxwYXRoIGQ9Ik0xNCAxM2w0IDRNMTggMTNsLTQgNCIvPjwvc3ZnPg==
 requirements: httpx
@@ -109,6 +109,10 @@ class Action:
             default=False,
             description="If true, skip the Approve/Revise step and write the summary directly.",
         )
+        remind_after_log: bool = Field(
+            default=False,
+            description="If true, after the entry is written, send a message into the chat prompting the model to commit and push the vault repo.",
+        )
 
     def __init__(self):
         self.valves = self.UserValves()
@@ -183,6 +187,8 @@ class Action:
         if ok:
             await self._status(__event_emitter__, detail, done=True)
             await self._notify(__event_emitter__, "success", "Log Session: " + detail)
+            if _valve(valves, "remind_after_log", False):
+                await self._remind_push(__event_emitter__, body)
         else:
             await self._fail(__event_emitter__, detail)
         return None
@@ -204,6 +210,45 @@ class Action:
                 pass
 
         return _emit()
+
+    async def _remind_push(self, emitter, body):
+        """Show the push reminder in the chat and surface it as a follow-up
+        suggestion, so Danny can send it to the model with one click."""
+        await self._status(emitter, "Log Session: sending push reminder", done=False)
+        reminder = (
+            "\n\n---\nxLog entry written. Reminder: commit and push the vault repo "
+            "for this session's changes — run `git add -A && git commit && git push`, "
+            "then verify `git status -sb` shows in sync."
+        )
+        try:
+            await emitter({"type": "message", "data": {"content": reminder}})
+        except Exception:
+            pass
+        try:
+            await emitter(
+                {
+                    "type": "chat:message:follow_ups",
+                    "data": {
+                        "follow_ups": [
+                            "Commit and push the vault repo for this session's changes."
+                        ]
+                    },
+                }
+            )
+        except Exception:
+            pass
+        try:
+            await emitter(
+                {
+                    "type": "notification",
+                    "data": {
+                        "type": "info",
+                        "content": "Log written — push reminder ready below the message.",
+                    },
+                }
+            )
+        except Exception:
+            pass
 
     def _notify(self, emitter, level, text):
         async def _emit():
