@@ -4,14 +4,14 @@ description: Log daily sessions to the vault xLog format (one file per day, orga
 
 metadata:
   author: Danny Fetter
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
 # Vault XLog Skill
 
 ## Purpose
 
-Log daily sessions to the vault xLog format. This is the vault-specific logging system. 
+Log daily sessions to the vault xLog format. This is the vault-specific logging system.
 
 ## The shared logging sink
 
@@ -24,13 +24,36 @@ Log daily sessions to the vault xLog format. This is the vault-specific logging 
 If any of those skills runs, run `vault-xlog` too — the trail is what makes the vault persist across
 sessions. Log last, after the work is done and (for builder/professor) the course is linked.
 
+## Two modes — pick the one your platform uses
+
+### Open WebUI (default, recommended)
+
+On Open WebUI the **Log Session action button** is the canonical logging method. It is
+**user-driven**: the user presses the button and the action writes the entry. The AI **never
+writes** xLog entries on this platform — it only **suggests** logging at meaningful milestones
+(session end, major change, course completion). No automatic logging, no reflexive append.
+
+The action button lives in the Open WebUI workspace (interface). Its source is maintained in
+`open-webui-actions/xlog_entry_button.py` within this repo.
+
+To use it:
+1. Install the action in Open WebUI (Tools → Functions → add from the repo file).
+2. Set the UserValves: `vault_path`, `terminal_url`, `terminal_api_key`, `zone`.
+3. Press the button whenever you want to log. The AI will suggest it at milestones.
+
+### Other platforms (manual fallback)
+
+When not on Open WebUI, log manually following the protocol below. This is the only option
+for users who do not have Open WebUI — automatic logging is an Open WebUI feature.
+
 ## THE LOGGING STANDARD — MUST link, not "should"
 
 Logging without linking leaves the vault disconnected — orphaned notes, dangling links, a Comfort
 Index that no longer reflects what's actually wired together. So when you log, you **must** also run
-the `vault-linking` skill to tag and wire up every note or change your session produced. Every xLog entry is accompanied by vault-linking. The professor and
-course-builder skills are written this way — they run vault-linking before/around their logging; you
-follow the same pattern. Log and link together, every time.
+the `vault-linking` skill to tag and wire up every note or change your session produced. Every xLog
+entry is accompanied by vault-linking. The professor and course-builder skills are written this way
+— they run vault-linking before/around their logging; you follow the same pattern. Log and link
+together, every time.
 
 ## THE LOGGING STANDARD — read every time, no exceptions
 
