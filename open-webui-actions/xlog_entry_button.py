@@ -1,7 +1,7 @@
 """
 title: xLog Session
 author: Danny Fetter
-version: 0.0.4
+version: 0.0.5
 description: Log the current chat session to the vault xLog with model-summarized state changes and Approve/Deny/Revise confirmation. Writes via the Open Terminal API so the file lands in the terminal's filesystem.
 icon_url: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMDdhNWYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI0IiB5PSIzIiB3aWR0aD0iMTYiIGhlaWdodD0iMTgiIHJ4PSIyIi8+PHBhdGggZD0iTTggM3YxOCIvPjxwYXRoIGQ9Ik0xNCAxM2w0IDRNMTggMTNsLTQgNCIvPjwvc3ZnPg==
 requirements: httpx
@@ -324,6 +324,25 @@ class Action:
 
         return _run()
 
+    def _read_body(self, resp):
+        """Unwrap Open Terminal /files/read responses.
+
+        For text files the endpoint returns JSON {path, content, total_lines};
+        binary files come back as raw bytes. Return the plain text content,
+        falling back to the raw body when the response is not that JSON.
+        """
+        import json as _json
+
+        content_type = resp.headers.get("content-type", "")
+        if "application/json" in content_type or content_type == "":
+            try:
+                data = resp.json()
+                if isinstance(data, dict) and isinstance(data.get("content"), str):
+                    return data["content"]
+            except Exception:
+                pass
+        return resp.text
+
     def _next_session(self, existing):
         numbers = [int(n) for n in re.findall(r"Session (\d+)", existing or "")]
         return (max(numbers) + 1) if numbers else 1
@@ -350,7 +369,9 @@ class Action:
         if user_id:
             headers["X-User-Id"] = user_id
 
-        # Read existing content from the terminal's vault via the Open Terminal API
+        # Read existing content from the terminal's vault via the Open Terminal API.
+        # /files/read returns JSON {path, content, total_lines} — unwrap it; the
+        # raw text is only a fallback for non-JSON responses.
         existing = ""
         try:
             async with httpx.AsyncClient(timeout=30.0) as client:
@@ -360,7 +381,7 @@ class Action:
                     headers=headers,
                 )
                 if resp.status_code == 200:
-                    existing = resp.text
+                    existing = self._read_body(resp)
         except Exception as exc:
             return False, f"read failed: {exc.__class__.__name__}: {exc}"
 
