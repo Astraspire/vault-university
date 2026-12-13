@@ -38,6 +38,46 @@ Four skills, in `skills/`. They form one pipeline — each calls the next, and t
 
 Supporting references (teaching methods, comfort assessment, templates) ship alongside each skill.
 
+The repo also ships an optional Open WebUI Action button for logging — see [The Log Session button](#optional-the-log-session-button-open-webui).
+
+* * *
+
+## Optional: The Log Session button (Open WebUI)
+
+If your agent runs inside [Open WebUI](https://openwebui.com), this repo ships a ready-made **Action button** in `open-webui-actions/` (`xlog_entry_button.py`) that writes the day's xLog entry with one press — logging stays in your hands, and the agent logs only when you press it.
+
+Here's the flow: press the button → the model summarizes the current chat into a concise session entry → a confirmation prompt lets you review and edit it → Approve writes it, Cancel discards it, and a timeout writes the draft as-is. Each entry lands in the day-file (`xlog/YYYY/MM/YYYY-MM-DD.md`) as `### Session N` with a timestamped header, numbered automatically after the last session of the day. Writes go through the **Open Terminal API**, so the file lands in the terminal's filesystem even when Open WebUI itself runs in a container — and a reminder message can nudge you to commit and push the vault afterwards.
+
+### Install
+
+1.  In Open WebUI, open **Admin Panel → Tools** (Functions), create a new **Action**, and paste in `open-webui-actions/xlog_entry_button.py`.
+    
+2.  Save — the file needs the `httpx` requirement only.
+    
+3.  Open the Action's **Valves** and set the paths and credentials below.
+    
+
+### Valves
+
+| Valve | What it does |
+| --- | --- |
+| `model` | Model used to write the summary — empty means the current chat's model. |
+| `zone` | IANA timezone for session timestamps (default `America/New_York`). |
+| `vault_path` | Absolute path to the vault repo root in the Open Terminal filesystem. |
+| `terminal_url` | Base URL of the Open Terminal API as reachable from the Open WebUI container (default `http://localhost:8000`). |
+| `terminal_api_key` | Bearer token (`OPEN_TERMINAL_API_KEY`) for the Open Terminal API. |
+| `skip_confirmation` | Write the summary directly, skipping the Approve/Revise prompt. |
+| `remind_after_log` | After writing, post a reminder into the chat to commit and push the vault repo. |
+
+### Requirements
+
+*   Open WebUI with the Action system enabled.
+    
+*   [Open Terminal](https://docs.openwebui.com/) running and reachable at `terminal_url`, with its API key — the button reads the day-file and writes the new entry through its `/files/read` and `/files/write` endpoints.
+    
+
+The button is entirely optional: without it, the manual `vault-xlog` skill logs sessions exactly the same way — the button just makes it a one-press, human-approved step.
+
 * * *
 
 ## Install
