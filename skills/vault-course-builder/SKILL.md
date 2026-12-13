@@ -6,6 +6,7 @@ metadata:
   author: Danny Fetter
   version: "1.0.0"
 ---
+
 # Vault Course Builder
 
 ## Purpose
@@ -13,7 +14,7 @@ metadata:
 Turn reference material about a set of topics — plus a time frame — into a set of lessons and/or
 problems that bridge what the learner already knows to what they need to learn. Output is course
 content stored in the vault's indexed + tagged course directory, cross-linked and comfort-tagged,
-ready for a later teaching skill to use.
+ready for a later generic teaching skill to use.
 
 This is generic: **any subject, any level, any learner, any school, any time frame.**
 
@@ -28,7 +29,7 @@ Before building, confirm the scope. Ask only if the user hasn't specified it:
 
 ## Step 1 — Read & Understand the Source
 
-- Read the reference material thoroughly.
+- Read the reference material thoroughly, in bounded sequential batches (one page or section at a time; never the whole file or a multi-page dump into context at once). See CONTEXT WINDOW DISCIPLINE in AGENTS.md.
 - Identify the distinct topics, in the order they should be taught.
 - Note the key concepts, worked examples, and problems already in the material.
 
@@ -115,7 +116,7 @@ professor cleanly until vault-linking has run (Step 11) and the session is logge
 - **Front-matter:** `topics`, `tags`, `course`, `module`, `type`, `created`. Tags include the
   course code, `module-N`, and the type. Only include `learned` after the topic has actually been
   studied.
-- **Wikilinks:** use `[[path|label]]` for internal vault links.
+- **Wikilinks:** use `` for internal vault links.
 - **Callouts:** use `> [!tip]`, `> [!note]`, `> [!warning]` for highlights.
 - **Math:** LaTeX only (`$...$` inline, `$$...$$` block) for all formulas.
 - **Anchors:** bridge new concepts to what the learner already knows at high comfort.
