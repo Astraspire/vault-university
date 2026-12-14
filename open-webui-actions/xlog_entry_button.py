@@ -95,7 +95,7 @@ class Action:
         )
         vault_path: str = Field(
             default="",
-            description="Absolute path to the vault repo root IN THE OPEN TERMINAL FILESYSTEM (e.g. /home/b0f66bdc/SPECTRA-FOLDER/continuity-mds).",
+            description="Absolute path to the vault repo root in the Open Terminal / Machine file system (e.g. /path/to/your/vault).",
         )
         terminal_url: str = Field(
             default="http://localhost:8000",
@@ -213,7 +213,7 @@ class Action:
 
     async def _remind_push(self, emitter, body):
         """Show the push reminder in the chat and surface it as a follow-up
-        suggestion, so Danny can send it to the model with one click."""
+        suggestion, so the user can send it to the model with one click."""
         await self._status(emitter, "Log Session: sending push reminder", done=False)
         reminder = (
             "\n\n---\nxLog entry written. Reminder: commit and push the vault repo "

@@ -62,14 +62,14 @@ FRONT_MATTER = re.compile(r"^\s*---\s*\n(.*?)\n---\s*(\n|$)", re.S)
 # Stop words: pure grammar glue + vault-scaffolding words (folder names and
 # structural terms) that must never become tags or drive linking. Content-
 # adjacent words (problem/study/overview) are NOT stop words — they are real
-# topic words (trimmed 2026-12-09, Danny's call).
+# topic words.
 STOP_WORDS = {
     "the", "a", "an", "and", "or", "of", "to", "is", "are", "in", "on", "at",
     "by", "for", "with", "lesson", "notes", "assignment", "module",
     "course", "index", "md",
 }
 
-# Course-code / module tokens (cs360, mat350_module-2, module-5, ...) are
+# Course-code / module tokens (cs101, cs101_module-2, module-5, ...) are
 # structural, never topics: excluded from the content-matching pool so a note
 # is never tagged with another course's identity just because the word appears.
 CODE_TOKEN_RE = re.compile(r"^(?:[a-z]{2,4}\d{2,3}|module-?[a-z0-9]+)$")
@@ -662,14 +662,14 @@ def process(root, rel, course, module, ftype, bmap, vocab, course_tags, other_ta
     # A course note matches only against ITS OWN course's tag set plus the
     # course-agnostic pool. This prevents a note from picking up another
     # course's topic tags.
-    # POOL = the whole vocabulary MINUS course-code/module tokens (cs360,
-    # cs360_module-1, module-2, ...). The whole-vocab pool is what lets an
+    # POOL = the whole vocabulary MINUS course-code/module tokens (cs101,
+    # cs101_module-1, module-2, ...). The whole-vocab pool is what lets an
     # xlog day file match course topic tags (android, threads, ...) and get
     # co-linked to what it talks about; the code/module exclusion keeps the
-    # "another course's concepts" leak closed (a CS360 lesson never matches
-    # a mat350-only tag). Bug fixed 2026-12-09: the pool was other_tags
-    # (non-course files only, 4 tags), which starved xlog files of content
-    # tags -- strip-first then wiped their co-links and regenerated none.
+    # "another course's concepts" leak closed (a lesson from one course never
+    # matches another course's exclusive tag). A pool of non-course files only
+    # starves xlog files of content tags -- strip-first then wiped their
+    # co-links and regenerated none.
     vocab_pool = VOCAB_POOL
     # Comfort Index keeps its own manual links/tags only — never content-tag or
     # co-link it. Every OTHER file (xlog, person, profile, concept, course, root

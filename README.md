@@ -32,9 +32,9 @@ Four skills, in `skills/`. They form one pipeline — each calls the next, and t
 | Skill | Version | What it does |
 | --- | --- | --- |
 | **vault-course-builder** | 1.0.0 | Builds lessons, problems, assignments, and module indexes from a subjects/themes outline — plus a time frame — into the vault's course structure, and seeds the Comfort Index. The model sources the actual teaching material itself and adapts to the learner from the vault profile; see [Importing a course](#user-workflow--import-teach-traverse). |
-| **vault-professor** | 1.0.0 | Teaches any course to any learner. Reads the Comfort Index first so it bridges from what you already hold, owns the lesson plan and pacing, and updates your comfort tiers as you grow. |
+| **vault-professor** | 1.8.0 | Teaches any course to any learner. Reads the Comfort Index first so it bridges from what you already hold, owns the lesson plan and pacing, and updates your comfort tiers as you grow. |
 | **vault-linking** | 4.0.0 | Tags and links **every** file in the vault — courses, concepts, logs, people, profiles — so nothing is orphaned. The wiring step; see [How linking works](#how-linking-works). |
-| **vault-xlog** | 1.0.0 | Logs each day's session to `xlog/YYYY/MM/YYYY-MM-DD.md`, so the trail of what was taught — and where you stand — survives across sessions and restarts. |
+| **vault-xlog** | 2.2.0 | Logs each day's session to `xlog/YYYY/MM/YYYY-MM-DD.md`, so the trail of what was taught — and where you stand — survives across sessions and restarts. |
 
 Supporting references (teaching methods, comfort assessment, templates) ship alongside each skill.
 
