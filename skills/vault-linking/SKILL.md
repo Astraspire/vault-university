@@ -84,9 +84,9 @@ before; that is fixed.
 
 ### 3. LINKING SCRIPT — `link_notes.py` is the primary tool and works
 
-> **The linking script works (verified 2026-12-08; strip-first contract v4.0.0, 2026-12-09).**
-> `scripts/link_notes.py` runs a **two-phase strip-then-rebuild on every invocation** (Danny's binding
-> contract — supersedes all earlier preserve/never-destroy language). **Phase 1 strips:** every
+> **The linking script works. Strip-first contract (v4.0.0).**
+> `scripts/link_notes.py` runs a **two-phase strip-then-rebuild on every invocation**
+> (binding contract — supersedes all earlier preserve/never-destroy language). **Phase 1 strips:** every
 > `[[wikilink]]` in every in-scope note is collapsed to its display text (`[[path|label]]` → `label`,
 > `[[path]]` → basename) and the entire `tags:` front-matter line is wiped — no exceptions, nothing
 > preserved. **Phase 2 rebuilds:** tags come only from the corpus-wide vocabulary, and computed

@@ -35,7 +35,7 @@ Before building, confirm the scope. Ask only if the user hasn't specified it:
 
 ## Step 2 — Check the Comfort Index
 
-Read `VAULT_ROOT/profiles/user/comfort-levels/00-Comfort-Index.md` (create it if missing).
+Read `$VAULT_ROOT/profiles/user/comfort-levels/00-Comfort-Index.md` (create it if missing).
 
 - This is a **real-time map of everything the learner knows and how comfortably** — across all
   conversations and all topics, not just this course.
@@ -50,17 +50,17 @@ Follow the vault course structure. See `references/01-vault-design.md` for the l
 
 ## Step 4 — Write the Course Index
 
-Create `VAULT_ROOT/courses/{COURSE-CODE}/COURSE-INDEX.md`. See `references/08-course-index-template.md`.
+Create `$VAULT_ROOT/courses/{COURSE-CODE}/COURSE-INDEX.md`. See `references/08-course-index-template.md`.
 
 ## Step 5 — Write the Lesson Plan
 
-Write `VAULT_ROOT/courses/{COURSE-CODE}/module-{N}/lessons/lesson_plan.md` FIRST. It maps each
+Write `$VAULT_ROOT/courses/{COURSE-CODE}/module-{N}/lessons/lesson_plan.md` FIRST. It maps each
 source section to its lesson and problem numbers; everything else hangs from it. See
 `references/04-lesson-plan-template.md`.
 
 ## Step 6 — Write Lessons
 
-Create one file per lesson in `VAULT_ROOT/courses/{COURSE-CODE}/module-{N}/lessons/`. See
+Create one file per lesson in `$VAULT_ROOT/courses/{COURSE-CODE}/module-{N}/lessons/`. See
 `references/05-lesson-template.md`.
 
 - Teach each concept fully first, then layer in "why it matters."
@@ -70,7 +70,7 @@ Create one file per lesson in `VAULT_ROOT/courses/{COURSE-CODE}/module-{N}/lesso
 
 ## Step 7 — Write Problems
 
-Create one file per problem in `VAULT_ROOT/courses/{COURSE-CODE}/module-{N}/problems/`. See
+Create one file per problem in `$VAULT_ROOT/courses/{COURSE-CODE}/module-{N}/problems/`. See
 `references/06-problem-template.md`.
 
 - Write problems AFTER lessons — problems test what lessons teach.
@@ -78,7 +78,7 @@ Create one file per problem in `VAULT_ROOT/courses/{COURSE-CODE}/module-{N}/prob
 
 ## Step 8 — Write Assignments (if applicable)
 
-Create assignments / projects / labs in `VAULT_ROOT/courses/{COURSE-CODE}/module-{N}/assignments/`
+Create assignments / projects / labs in `$VAULT_ROOT/courses/{COURSE-CODE}/module-{N}/assignments/`
 or `project-<N>.md`. See `references/07-assignment-template.md`.
 
 ## Step 9 — Update Comfort Levels
