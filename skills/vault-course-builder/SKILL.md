@@ -6,7 +6,6 @@ metadata:
   author: Danny Fetter
   version: "1.0.1"
 ---
-
 # Vault Course Builder
 
 ## Purpose
@@ -104,7 +103,7 @@ cleanly. See `vault-linking`.
 
 ## Step 12 — Confirm the Build
 
-Verify every course file exists, is tagged, and is wired (Step 11). The xLog is read-only: Danny's Log Session button writes it — never append, edit, or stage it.
+Verify every course file exists, is tagged, and is wired (Step 11). The xLog is read-only: The User's Log Session button writes it — never append, edit, or stage it.
 
 ## Consuming the content
 

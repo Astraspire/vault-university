@@ -54,6 +54,7 @@ created: "YYYY-MM-DD"
 
 - New topics start at `planned` in the comfort index.
 - Every lesson cross-links to prior/next lessons.
+
 ```
 
 ## Rules
@@ -62,3 +63,4 @@ created: "YYYY-MM-DD"
 - List every module with a link to its first lesson and a status (`planned` / `in-progress` / `complete`).
 - Keep a "Template For New Lessons" section so future builds stay consistent.
 - Link modules to their lessons with wikilinks.
+```

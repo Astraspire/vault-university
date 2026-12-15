@@ -6,7 +6,7 @@ it works for any subject, level, school, or time frame.
 ## The vault
 
 ```
-/home/user/SPECTRA-FOLDER/continuity-mds/vault/
+VAULT_ROOT
 ├── courses/
 │   └── <CODE>/
 │       ├── COURSE-INDEX.md          # course-level entry point
@@ -31,7 +31,7 @@ it works for any subject, level, school, or time frame.
 
 ## The Comfort Index
 
-`/home/user/SPECTRA-FOLDER/continuity-mds/vault/profiles/user/comfort-levels/00-Comfort-Index.md` is the single source of truth for
+`VAULT_ROOT/profiles/user/comfort-levels/00-Comfort-Index.md` is the single source of truth for
 every topic's learning status. It holds each topic's **comfort tier** + which **lessons**
 teach it. Read it BEFORE every session to know exactly where the learner is.
 
@@ -55,7 +55,7 @@ teach it. Read it BEFORE every session to know exactly where the learner is.
 
 ## The xLog
 
-The **xLog** (`/home/user/SPECTRA-FOLDER/continuity-mds/vault/xlog/YYYY/MM/YYYY-MM-DD.md`) is the source of the current section — which
+The **xLog** (`VAULT_ROOT/xlog/YYYY/MM/YYYY-MM-DD.md`) is the source of the current section — which
 module, which lesson, what's DONE vs. what's next. The course routing pointer says *which vault
 folders to open*; the xLog says *where in that course the learner is right now*.
 
@@ -68,13 +68,13 @@ To find the current section:
 1. Read the most recent day-file (search backwards if the most
    recent entry is further back — use the most recent session bullet to anchor the topic).
 2. Then open the matching lesson file under
-   `/home/user/SPECTRA-FOLDER/continuity-mds/vault/courses/<CODE>/module-<N>/lessons/` and teach to that point.
+   `VAULT_ROOT/courses/<CODE>/module-<N>/lessons/` and teach to that point.
 
 > Read the vault xLog directly as a file; the user's button is the only writer.
 
 ## Concept files
 
-`/home/user/SPECTRA-FOLDER/continuity-mds/vault/concepts/` holds material not already in a lesson. Create one on the fly for any
+`VAULT_ROOT/concepts/` holds material not already in a lesson. Create one on the fly for any
 concept uncovered while teaching. Log content only, and link it to the related lesson if one
 exists.
 
