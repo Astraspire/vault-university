@@ -62,8 +62,8 @@ Promote on evidence: a tier moves only because the evidence (and the learner.s a
 ### 5. Log — record it
 
 - Update the Comfort Index with the new tiers, bridges, and gaps.
-- Append a session bullet to the day's xLog (via the `vault-xlog` skill) noting what was
-  taught, the tier changes, and any bridges or gaps.
+- The xLog is read-only: the user's Log Session button writes it. Never append to it; the
+  session bullet belongs to the user.
 
 ## Rules
 

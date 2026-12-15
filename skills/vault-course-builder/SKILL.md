@@ -4,7 +4,7 @@ description: "Build complete course content for the vault from any reference mat
 
 metadata:
   author: Danny Fetter
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Vault Course Builder
@@ -102,14 +102,14 @@ related concepts and people, and resolves any dangling links the build introduce
 optional**: a course built without vault-linking is orphaned, and the professor cannot bridge to it
 cleanly. See `vault-linking`.
 
-## Step 12 — Log the Build
+## Step 12 — Confirm the Build
 
-Append a session bullet to the day's xLog using the `vault-xlog` skill.
+Verify every course file exists, is tagged, and is wired (Step 11). The xLog is read-only: Danny's Log Session button writes it — never append, edit, or stage it.
 
 ## Consuming the content
 
 The lessons built here are what `vault-professor` teaches. Nothing surfaces the course to the
-professor cleanly until vault-linking has run (Step 11) and the session is logged (Step 12).
+professor cleanly until vault-linking has run (Step 11) and the build is verified (Step 12).
 
 ## Output Format Rules
 

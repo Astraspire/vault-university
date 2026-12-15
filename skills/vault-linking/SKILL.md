@@ -3,7 +3,7 @@ name: vault-linking
 description: "Use when the user wants to cross-link, tag, or wire up notes inside the vault — connecting lessons to their module overview, problems to the lesson they test, concept notes to real files, people to the courses they touched, and orphaned files to a proper tags line. Use when notes feel disconnected, when a wikilink is dangling or bare-title, when a file has no tags, or when the user asks to link, relink, or connect vault files. Generic: any course, any module, any vault. Tags and links EVERY file — courses, concepts, xlog logs, related people, and profiles — so nothing is left orphaned."
 metadata:
   author: Danny Fetter
-  version: "4.0.0"
+  version: "4.0.1"
 ---
 
 # Vault Linking Skill
@@ -160,7 +160,7 @@ things being tracked. Do not confuse "linking notes" with "updating comfort tier
    overview, sibling notes, the course index, and any related people/concepts.
 4. Verify: open each changed file and confirm the tags line and all [[wikilinks]] are present and
    correct (resolve to real files — no dangling bare-title links left behind).
-5. Log the session to the vault xLog (see the vault-xlog skill).
+5. Do NOT log to the xLog: it is read-only and written by the user's button. Verify and finish.
 
 ## VERIFYING THE LINKING (do not skip)
 
