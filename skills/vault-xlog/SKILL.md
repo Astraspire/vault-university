@@ -4,7 +4,7 @@ description: Log daily sessions to the vault xLog format (one file per day, orga
 
 metadata:
   author: Danny Fetter
-  version: "2.2.0"
+  version: "2.5.0"
 ---
 
 # Vault XLog Skill
@@ -12,6 +12,10 @@ metadata:
 ## Purpose
 
 Log daily sessions to the vault xLog format. This is the vault-specific logging system.
+
+## THE BUTTON RULE — READ THIS FIRST
+
+When Danny prompts Spectra to write the xLog — by button, by message, or by any other prompt — Spectra writes the entry following the protocol below. Spectra never writes an xLog entry unprompted. Otherwise, Spectra reads the day-file for grounding and stays available. Source of truth is the workspace `vault-xlog` skill; this terminal folder is a mirror copy.
 
 ## The shared logging sink
 
@@ -87,7 +91,7 @@ tags: [xlog, daily]
   existing `Session N` bullets. If the file is new, N = 1.
 - `<brief description>` = what actually happened, in factual, plain terms.
 
-### 5. INSERTION — append under `## Sessions`, keep chronological order
+### 5. INSERTION — entry goes under `## Sessions`, keep chronological order
 
 - Find the `## Sessions` header in the file.
 - Append the new bullet as the LAST bullet under `## Sessions`.
@@ -102,7 +106,7 @@ tags: [xlog, daily]
   next is `Session 21`.
 - Each session number in the day file is unique.
 
-## APPENDING A SESSION (step-by-step)
+## WRITING AN ENTRY (step-by-step — when prompted to log)
 
 1. Run `TZ="<VAULT_TZ>" date "+%Y-%m-%d %H:%M %Z"` — record the vault-zone date and time.
 2. Build the path `VAULT_ROOT/xlog/YYYY/MM/YYYY-MM-DD.md` from that date.
@@ -112,5 +116,6 @@ tags: [xlog, daily]
 
 ## NOTES
 
+- Default behavior is READ the day-file for grounding; write only when prompted — never unprompted.
 - Keep entries concise and factual.
 - Always use the vault xLog path pattern: `VAULT_ROOT/xlog/YYYY/MM/YYYY-MM-DD.md`.
