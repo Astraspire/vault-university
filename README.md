@@ -2,7 +2,9 @@
 
 A portable skill package that turns any AI agent into a **private university** for you: it builds course material into an [Obsidian](#what-is-obsidian) vault, teaches you from it, tracks exactly what you know (and how well), and keeps a complete, linked record of every session.
 
-It works with any harness — API key, local model, or cloud model. There are no hard-coded paths, no course codes, and no personal data baked in: you set it up once against your own vault, and your agent runs it from then on.
+**Vault University is the Open WebUI-native skill set.** The four skills are written generically — any agent, API key, local model, or cloud model can run them — but as shipped they are built around Open WebUI: the **Log Session** Action button in `open-webui-actions/` is a first-class part of the install, not an optional extra. An install with the skills but no button is an incomplete system: the button is how logging happens in practice, and without it the agent would have to be prompted by hand for every session. Installing means installing the skills **and** the button.
+
+There are no hard-coded paths, no course codes, and no personal data baked in: you set it up once against your own vault, and your agent runs it from then on.
 
 * * *
 
@@ -31,10 +33,10 @@ Four skills, in `skills/`. They form one pipeline — each calls the next, and t
 
 | Skill | Version | What it does |
 | --- | --- | --- |
-| **vault-course-builder** | 1.0.0 | Builds lessons, problems, assignments, and module indexes from a subjects/themes outline — plus a time frame — into the vault's course structure, and seeds the Comfort Index. The model sources the actual teaching material itself and adapts to the learner from the vault profile; see [Importing a course](#user-workflow--import-teach-traverse). |
-| **vault-professor** | 1.8.0 | Teaches any course to any learner. Reads the Comfort Index first so it bridges from what you already hold, owns the lesson plan and pacing, and updates your comfort tiers as you grow. |
-| **vault-linking** | 4.0.0 | Tags and links **every** file in the vault — courses, concepts, logs, people, profiles — so nothing is orphaned. The wiring step; see [How linking works](#how-linking-works). |
-| **vault-xlog** | 2.2.0 | Logs each day's session to `xlog/YYYY/MM/YYYY-MM-DD.md`, so the trail of what was taught — and where you stand — survives across sessions and restarts. |
+| **vault-course-builder** | 1.0.1 | Builds lessons, problems, assignments, and module indexes from a subjects/themes outline — plus a time frame — into the vault's course structure, and seeds the Comfort Index. The model sources the actual teaching material itself and adapts to the learner from the vault profile; see [Importing a course](#user-workflow--import-teach-traverse). |
+| **vault-professor** | 1.9.7 | Teaches any course to any learner. Reads the Comfort Index first so it bridges from what you already hold, owns the lesson plan and pacing, and updates your comfort tiers as you grow. |
+| **vault-linking** | 4.0.1 | Tags and links **every** file in the vault — courses, concepts, logs, people, profiles — so nothing is orphaned. The wiring step; see [How linking works](#how-linking-works). |
+| **vault-xlog** | 2.6.0 | Logs each day's session to `xlog/YYYY/MM/YYYY-MM-DD.md`, so the trail of what was taught — and where you stand — survives across sessions and restarts. Ships with the Log Session Open WebUI Action button as its one-press front end. |
 
 Supporting references (teaching methods, comfort assessment, templates) ship alongside each skill.
 
@@ -42,11 +44,11 @@ The repo also ships an optional Open WebUI Action button for logging — see [Th
 
 * * *
 
-## Optional: The Log Session button (Open WebUI)
+## The Log Session button (Open WebUI)
 
 If your agent runs inside [Open WebUI](https://openwebui.com), this repo ships a ready-made **Action button** in `open-webui-actions/` (`xlog_entry_button.py`) that writes the day's xLog entry with one press — logging stays in your hands, and the agent logs only when you press it.
 
-Here's the flow: press the button → the model summarizes the current chat into a concise session entry → a confirmation prompt lets you review and edit it → Approve writes it, Cancel discards it, and a timeout writes the draft as-is. Each entry lands in the day-file (`xlog/YYYY/MM/YYYY-MM-DD.md`) as `### Session N` with a timestamped header, numbered automatically after the last session of the day. Writes go through the **Open Terminal API**, so the file lands in the terminal's filesystem even when Open WebUI itself runs in a container — and a reminder message can nudge you to commit and push the vault afterwards.
+Here's the flow: press the button → the model summarizes the current chat into a concise session entry → the draft is parked as JSON in a sibling `.xlog-pending/` directory beside the vault repo (never inside the vault) → the Approve/Revise dialog lets you review and edit it → Submit appends it to the day-file, Cancel discards it and erases the park. Close the app or switch chats mid-edit and the parked draft survives: the next press re-opens it instead of regenerating. The park is erased only on a successful append or Cancel; a failed write keeps it for a retry. Each entry lands in the day-file (`xlog/YYYY/MM/YYYY-MM-DD.md`) as `### Session N` with a timestamped header, numbered automatically after the last session of the day. Writes go through the **Open Terminal API**, so the file lands in the terminal's filesystem even when Open WebUI itself runs in a container — and a reminder message can nudge you to commit and push the vault afterwards.
 
 ### Install
 
@@ -76,7 +78,7 @@ Here's the flow: press the button → the model summarizes the current chat into
 *   [Open Terminal](https://docs.openwebui.com/) running and reachable at `terminal_url`, with its API key — the button reads the day-file and writes the new entry through its `/files/read` and `/files/write` endpoints.
     
 
-The button is entirely optional: without it, the manual `vault-xlog` skill logs sessions exactly the same way — the button just makes it a one-press, human-approved step.
+The button is part of the install, not an optional extra: without it the agent must be prompted by hand for every session and the parked-draft safety net does not exist. The manual `vault-xlog` skill still logs sessions exactly the same way if the button is ever unavailable — but installing Vault University means installing both.
 
 * * *
 
@@ -111,7 +113,7 @@ That fetches the repo, discovers every `SKILL.md` under `skills/`, and installs 
 3.  **An AI agent / harness** — anything that can run skills: API key, local model, or cloud model.
     
 
-After installing, have your agent read `SETUP.md` and follow it to scaffold the vault skeleton.
+After installing, have your agent read `SETUP.md` and follow it to scaffold the vault skeleton — and finish it with Step 7, which installs the Log Session button so the agent can log with one press from the first session.
 
 * * *
 
@@ -206,6 +208,12 @@ The builder turns whatever you give it into lessons, problems, assignments, and 
 The Comfort Index is the spine: the builder seeds it, the professor updates it, the xLog records the journey, and vault-linking keeps the whole graph connected so it all stays reachable.
 
 * * *
+
+## Personalization (kept out of the public package)
+
+Everything in this repo is generic by design: skills, scripts, and the button use `VAULT_ROOT` placeholders and refer only to a generic user ("the user", "they"). No names, personal paths, or per-person data belong in tracked files.
+
+Personalization lives **only** in a local, git-ignored file under the skill's own `references/` directory — for example `skills/vault-linking/references/vault-linking-personalization.md` (the `.gitignore` excludes every `*personalization*.md` file, so a personal file can never be committed by accident). To personalize an install, create such a file in your local copy, name the facts the agent should assume for you (preferred names, paths, routines), and the agent reads it alongside the skill. The public package stays generic for everyone; the personal file stays yours.
 
 ## Where the paths go
 

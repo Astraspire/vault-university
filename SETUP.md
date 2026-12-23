@@ -125,9 +125,29 @@ find . -type d -not -path '*/.git*' | sort
 
 Expected top-level folders: `xlog`, `courses`, `profiles`, `concepts`, `_templates`.
 
+## Step 7 — Install the Log Session button (Open WebUI)
+
+The skills and the button are one install. If the agent runs in Open WebUI, install the
+Action now so logging works from the first session:
+
+1.  In Open WebUI, open **Admin Panel → Tools** (Functions), create a new **Action**, and
+    paste in `open-webui-actions/xlog_entry_button.py` from this repo. Save.
+2.  Open the Action's **Valves** and set:
+
+    *   `vault_path` — the absolute path to `VAULT_ROOT` as the Open Terminal filesystem
+        sees it.
+    *   `terminal_url` — base URL of the Open Terminal API as reachable from the Open
+        WebUI container (default `http://localhost:8000`).
+    *   `terminal_api_key` — the Open Terminal API key (`OPEN_TERMINAL_API_KEY`).
+    *   `zone` — the vault's `VAULT_TZ` from Step 2.
+    *   `model` — leave empty to use the current chat's model.
+3.  Press the button once in any chat. The draft is parked in a sibling `.xlog-pending/`
+    directory beside the vault repo before the dialog opens, so closing the app mid-edit
+    is safe — the next press resumes it.
+
 ## Done
 
-The vault is now scaffolded. Your agent can:
+The vault is now scaffolded, and (with Step 7) the Log Session button is installed. Your agent can:
 
 - **Build courses** with `vault-course-builder` (from source material into `courses/`).
 - **Teach** with `vault-professor` (driven off the Comfort Index).

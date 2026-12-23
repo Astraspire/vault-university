@@ -4,7 +4,7 @@ description: Log daily sessions to the vault xLog format (one file per day, orga
 
 metadata:
   author: Danny Fetter
-  version: "2.5.0"
+  version: "2.6.0"
 ---
 # Vault XLog Skill
 
@@ -123,6 +123,10 @@ tags: [xlog, daily]
     
 5.  Append the bullet under `## Sessions` in correct chronological position (usually last).
     
+
+## Open WebUI button (first-class part of the install)
+
+This repo ships an Open WebUI Action, `open-webui-actions/xlog_entry_button.py`, that implements this exact protocol as a one-press button. Installing the skills without the button leaves the system incomplete: with the button installed, the user presses it, the agent summarizes the current chat, the user reviews and edits in the Approve/Revise dialog, and submitting appends `### Session N` to the day-file by the rules above. The button parks the draft as JSON in a sibling `.xlog-pending/` directory beside the vault repo **before** the dialog opens, so closing the app or switching chats never loses it; pressing the button again re-opens the parked draft instead of regenerating. The park is erased only on a successful append or Cancel. It writes through the Open Terminal API, so the user sets its valves once: `vault_path` (the vault repo root as the terminal sees it), `terminal_url`, `terminal_api_key`, and `zone` (the vault's `VAULT_TZ`); `model` empty uses the current chat's model. Full setup: see `SETUP.md`, Step 7, in this repo.
 
 ## NOTES
 

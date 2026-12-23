@@ -59,8 +59,8 @@ def _day_file_path(now, valves) -> str:
 def _pending_dir(vault_root: str) -> str:
     """Sibling of the vault repo, never inside it.
 
-    vault_path is the vault repo root (e.g. .../SPECTRA-FOLDER/continuity-mds),
-    so pending drafts live in .../SPECTRA-FOLDER/.xlog-pending/ — outside
+    vault_path is the vault repo root (e.g. <parent-dir>/<vault-name>),
+    so pending drafts live in <parent-dir>/.xlog-pending/ — outside
     any git repo and outside the vault. Returns '' when there is no safe
     parent (shallow or missing vault_path); callers then fall back to
     browser-only autosave.
