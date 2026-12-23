@@ -1,7 +1,7 @@
 """
 title: xLog Session
 author: Danny Fetter
-version: 0.1.2
+version: 0.1.3
 description: Log the current chat session to the vault xLog with model-summarized state changes and a large Approve/Revise editor. Drafts park server-side as JSON in a sibling .xlog-pending directory beside the vault repo (never inside the vault) and autosave to the browser, so closing the app or switching chats never loses a draft; re-clicking restores it instead of regenerating. Only the final day file is ever written to the vault. Entries are appended via the Open Terminal API.
 icon_url: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMDdhNWYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI0IiB5PSIzIiB3aWR0aD0iMTYiIGhlaWdodD0iMTgiIHJ4PSIyIi8+PHBhdGggZD0iTTggM3YxOCIvPjxwYXRoIGQ9Ik0xNCAxM2w0IDRNMTggMTNsLTQgNCIvPjwvc3ZnPg==
 requirements: httpx
@@ -451,7 +451,12 @@ class Action:
         if cfg:
             await self._park_pending(cfg, valves, chat_key, draft)
         await self._status(__event_emitter__, "Writing to vault xLog via Open Terminal…", done=False)
-        now = datetime.now(ZoneInfo(_valve(valves, "zone", "America/New_York")))
+        try:
+            now = datetime.now(ZoneInfo(_valve(valves, "zone", "America/New_York")))
+        except Exception:
+            # OWUI containers can ship without tzdata: fall back to local
+            # time rather than crash the append.
+            now = datetime.now().astimezone()
         ok, detail = await self._write_xlog(draft, now, valves, __user__)
         if ok:
             # Appended to the xLog: only now erase the parked draft file.
@@ -821,7 +826,10 @@ class Action:
             content = header + block
 
         # Write to the terminal's filesystem via the Open Terminal API
-        ok = await self._terminal_write(terminal_url, headers, path, content)
+        try:
+            ok = await self._terminal_write(terminal_url, headers, path, content)
+        except Exception as exc:
+            return False, f"write failed: {exc.__class__.__name__}: {exc}"
         if not ok:
             return False, "write failed: Open Terminal POST /files/write did not return 200"
         return True, f"wrote Session {next_num} to vault"
