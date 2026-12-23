@@ -1,7 +1,7 @@
 """
 title: xLog Session
 author: Danny Fetter
-version: 0.1.3
+version: 0.1.4
 description: Log the current chat session to the vault xLog with model-summarized state changes and a large Approve/Revise editor. Drafts park server-side as JSON in a sibling .xlog-pending directory beside the vault repo (never inside the vault) and autosave to the browser, so closing the app or switching chats never loses a draft; re-clicking restores it instead of regenerating. Only the final day file is ever written to the vault. Entries are appended via the Open Terminal API.
 icon_url: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMDdhNWYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI0IiB5PSIzIiB3aWR0aD0iMTYiIGhlaWdodD0iMTgiIHJ4PSIyIi8+PHBhdGggZD0iTTggM3YxOCIvPjxwYXRoIGQ9Ik0xNCAxM2w0IDRNMTggMTNsLTQgNCIvPjwvc3ZnPg==
 requirements: httpx
@@ -552,9 +552,10 @@ class Action:
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
-        user_id = (__user__ or {}).get("id")
-        if user_id:
-            headers["X-User-Id"] = user_id
+        # NO X-User-Id header: the API key is global/full-access (Open
+        # Terminal R2 Claim 3.1), and sending a mismatched X-User-Id trips
+        # the per-user home jail (Claim 3.2) and 403s every /files/* call.
+        # v0.2.0 worked without it; sending it broke appends.
         return terminal_url, headers
 
     async def _terminal_read(self, terminal_url, headers, path):
