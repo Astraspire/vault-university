@@ -1,6 +1,6 @@
 # SETUP.md — Vault University
 
-Follow these steps once to scaffold the vault skeleton. After this, the vault is ready for
+Follow these steps once to scaffold the vault skeleton inside Open WebUI. After this, the vault is ready for
 `vault-course-builder` (to build courses) and `vault-professor` (to teach them).
 
 > **Goal:** produce a working `VAULT_ROOT` with the correct folder structure, templates, config,
@@ -127,8 +127,8 @@ Expected top-level folders: `xlog`, `courses`, `profiles`, `concepts`, `_templat
 
 ## Step 7 — Install the Log Session button (Open WebUI)
 
-The skills and the button are one install. If the agent runs in Open WebUI, install the
-Action now so logging works from the first session:
+The skills and the button are one install, and Open WebUI is the only install path.
+Install the Action now so logging works from the first session:
 
 1.  In Open WebUI, open **Admin Panel → Tools** (Functions), create a new **Action**, and
     paste in `open-webui-actions/xlog_entry_button.py` from this repo. Save.

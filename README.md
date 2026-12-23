@@ -1,8 +1,8 @@
 # Vault University
 
-A portable skill package that turns any AI agent into a **private university** for you: it builds course material into an [Obsidian](#what-is-obsidian) vault, teaches you from it, tracks exactly what you know (and how well), and keeps a complete, linked record of every session.
+A skill package that turns an Open WebUI agent into a **private university** for you: it builds course material into an [Obsidian](#what-is-obsidian) vault, teaches you from it, tracks exactly what you know (and how well), and keeps a complete, linked record of every session.
 
-**Vault University is the Open WebUI-native skill set.** The four skills are written generically — any agent, API key, local model, or cloud model can run them — but as shipped they are built around Open WebUI: the **Log Session** Action button in `open-webui-actions/` is a first-class part of the install, not an optional extra. An install with the skills but no button is an incomplete system: the button is how logging happens in practice, and without it the agent would have to be prompted by hand for every session. Installing means installing the skills **and** the button.
+**Vault University is the Open WebUI-native skill set, and Open WebUI is the only install path.** The skills are written generically — any subject, any learner, any vault (model-agnostic: local or cloud models run through Open WebUI) — but they install and run inside Open WebUI only, together with the **Log Session** Action button in `open-webui-actions/`. The button is a first-class part of the install, not an optional extra: it is how logging happens, and an install with the skills but no button is an incomplete system. Installing means installing the skills **and** the button, into Open WebUI.
 
 There are no hard-coded paths, no course codes, and no personal data baked in: you set it up once against your own vault, and your agent runs it from then on.
 
@@ -40,13 +40,13 @@ Four skills, in `skills/`. They form one pipeline — each calls the next, and t
 
 Supporting references (teaching methods, comfort assessment, templates) ship alongside each skill.
 
-The repo also ships an optional Open WebUI Action button for logging — see [The Log Session button](#optional-the-log-session-button-open-webui).
+This repo ships the Open WebUI Action button that logging runs through — see [The Log Session button](#the-log-session-button-open-webui).
 
 * * *
 
 ## The Log Session button (Open WebUI)
 
-If your agent runs inside [Open WebUI](https://openwebui.com), this repo ships a ready-made **Action button** in `open-webui-actions/` (`xlog_entry_button.py`) that writes the day's xLog entry with one press — logging stays in your hands, and the agent logs only when you press it.
+In [Open WebUI](https://openwebui.com), this repo ships a ready-made **Action button** in `open-webui-actions/` (`xlog_entry_button.py`) that writes the day's xLog entry with one press — logging stays in your hands, and the agent logs only when you press it.
 
 Here's the flow: press the button → the model summarizes the current chat into a concise session entry → the draft is parked as JSON in a sibling `.xlog-pending/` directory beside the vault repo (never inside the vault) → the Approve/Revise dialog lets you review and edit it → Submit appends it to the day-file, Cancel discards it and erases the park. Close the app or switch chats mid-edit and the parked draft survives: the next press re-opens it instead of regenerating. The park is erased only on a successful append or Cancel; a failed write keeps it for a retry. Each entry lands in the day-file (`xlog/YYYY/MM/YYYY-MM-DD.md`) as `### Session N` with a timestamped header, numbered automatically after the last session of the day. Writes go through the **Open Terminal API**, so the file lands in the terminal's filesystem even when Open WebUI itself runs in a container — and a reminder message can nudge you to commit and push the vault afterwards.
 
@@ -78,7 +78,7 @@ Here's the flow: press the button → the model summarizes the current chat into
 *   [Open Terminal](https://docs.openwebui.com/) running and reachable at `terminal_url`, with its API key — the button reads the day-file and writes the new entry through its `/files/read` and `/files/write` endpoints.
     
 
-The button is part of the install, not an optional extra: without it the agent must be prompted by hand for every session and the parked-draft safety net does not exist. The manual `vault-xlog` skill still logs sessions exactly the same way if the button is ever unavailable — but installing Vault University means installing both.
+The button is the install, not an extra: the `vault-xlog` skill implements the same logging protocol on the agent side, but the button is how sessions get logged in Open WebUI — the manual path exists only as the protocol the button enforces, not as a second install path.
 
 * * *
 
@@ -110,7 +110,7 @@ That fetches the repo, discovers every `SKILL.md` under `skills/`, and installs 
     
 2.  **A git repository** — make the vault a git repo so every session is versioned and backed up (`git init` if it isn't yet).
     
-3.  **An AI agent / harness** — anything that can run skills: API key, local model, or cloud model.
+3.  **Open WebUI** — the only install path. The skills and the Log Session button are Open WebUI components; local or cloud models run through it.
     
 
 After installing, have your agent read `SETUP.md` and follow it to scaffold the vault skeleton — and finish it with Step 7, which installs the Log Session button so the agent can log with one press from the first session.
