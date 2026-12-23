@@ -1,8 +1,8 @@
 """
 title: xLog Session
 author: Danny Fetter
-version: 0.1.1
-description: Log the current chat session to the vault xLog with model-summarized state changes and a large Approve/Revise editor. Drafts autosave only to the browser (localStorage) and to a persisted chat embed — no draft files are ever written to the vault. Leaving/switching chats mid-edit is safe; re-clicking the button restores the in-browser draft. Writes via the Open Terminal API so the file lands in the terminal's filesystem.
+version: 0.1.2
+description: Log the current chat session to the vault xLog with model-summarized state changes and a large Approve/Revise editor. Drafts park server-side as JSON in a sibling .xlog-pending directory beside the vault repo (never inside the vault) and autosave to the browser, so closing the app or switching chats never loses a draft; re-clicking restores it instead of regenerating. Only the final day file is ever written to the vault. Entries are appended via the Open Terminal API.
 icon_url: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMDdhNWYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI0IiB5PSIzIiB3aWR0aD0iMTYiIGhlaWdodD0iMTgiIHJ4PSIyIi8+PHBhdGggZD0iTTggM3YxOCIvPjxwYXRoIGQ9Ik0xNCAxM2w0IDRNMTggMTNsLTQgNCIvPjwvc3ZnPg==
 requirements: httpx
 """
@@ -10,6 +10,7 @@ requirements: httpx
 import html
 import json
 import re
+import time
 from datetime import datetime
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
@@ -42,17 +43,19 @@ SYSTEM_PROMPT = (
 # v0.1.0 therefore uses:
 #   1. A custom editor injected with {"type": "execute"} — a tall, resizable,
 #      expandable textarea rendered in the page itself.
-#   2. Browser localStorage autosave on every keystroke, keyed by chat_id.
-#      The editor restores a newer in-browser draft over the fresh summary
-#      when the button is re-clicked, so leaving/switching chats mid-edit is
-#      safe. A parked draft is also shown as a persisted chat embed.
-#   3. Disconnects never write. The draft stays in the browser and re-opens
-#      on the next click.
+#   2. A server-side parked draft (JSON, one file per chat) written through
+#      the same Open Terminal API that writes the xLog, PLUS browser
+#      localStorage autosave on every keystroke. Re-clicking the button
+#      restores the parked draft instead of generating a new summary.
+#   3. Disconnects never write. The parked draft re-opens on the next click.
 #
 # v0.1.1 removed v0.1.0's server-side parked draft: it wrote
 # vault/xlog/._pending-<chat_id>.md files into the vault on every click.
-# Parked drafts now exist ONLY in the browser and the chat embed. The vault
-# receives exactly one kind of file from this button: the appended day file.
+# v0.1.2 parks drafts again, but in <parent-of-vault>/.xlog-pending/ — a
+# sibling directory OUTSIDE the vault repo. The vault receives exactly one
+# kind of file from this button: the appended day file. If the sibling
+# directory is not writable, the action falls back to browser-only autosave
+# and never fails on parking.
 # ---------------------------------------------------------------------------
 
 _EDITOR_JS_TEMPLATE = r"""
@@ -219,6 +222,30 @@ def _day_file_path(now, valves) -> str:
     return f"{_vault_root(valves)}/vault/xlog/{now.year}/{now.month:02d}/{now.strftime('%Y-%m-%d')}.md"
 
 
+def _pending_dir(vault_root: str) -> str:
+    """Sibling of the vault repo, never inside it.
+
+    vault_path is the vault repo root (e.g. .../SPECTRA-FOLDER/continuity-mds),
+    so pending drafts live in .../SPECTRA-FOLDER/.xlog-pending/ — outside
+    any git repo and outside the vault. Returns '' when there is no safe
+    parent (shallow or missing vault_path); callers then fall back to
+    browser-only autosave.
+    """
+    root = (vault_root or "").strip().rstrip("/")
+    if not root or "/" not in root.rstrip("/").lstrip("/"):
+        return ""
+    parent = root.rsplit("/", 1)[0]
+    if not parent or parent == root:
+        return ""
+    return parent + "/.xlog-pending"
+
+
+def _pending_path(vault_root: str, chat_key: str) -> str:
+    directory = _pending_dir(vault_root)
+    key = re.sub(r"[^A-Za-z0-9_.-]", "_", str(chat_key or "global")) or "global"
+    return f"{directory}/{key}.json"
+
+
 def _extract_text(response: Any) -> Optional[str]:
     if isinstance(response, str):
         return response.strip() or None
@@ -322,75 +349,95 @@ class Action:
             await self._fail(__event_emitter__, "no chat content to summarize")
             return False
 
-        await self._status(__event_emitter__, "Summarizing conversation…", done=False)
-        user = await self._get_user(__user__)
-        summary_body = {
-            "model": model,
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {
-                    "role": "user",
-                    "content": "PREVIOUS LOGGED ENTRIES\n(None yet)\n\nRECENT CONVERSATION\n"
-                    + transcript,
-                },
-            ],
-            "stream": False,
-        }
+        # Resume a parked draft BEFORE spending a model call. The parked
+        # draft lives outside the vault (sibling .xlog-pending) and survives
+        # closing the app; the editor still prefers a newer localStorage edit.
+        cfg = self._terminal_config(valves, __user__)
+        resume = await self._load_pending(cfg, valves, chat_key) if cfg else None
         draft = None
-        if user:
-            try:
-                response = await generate_chat_completion(
-                    __request__, summary_body, user
-                )
-                draft = _extract_text(response)
-            except Exception:
-                draft = None
-        if not draft:
-            await self._fail(__event_emitter__, "could not summarize this chat")
-            return False
+        draft_epoch = 0
+        if resume:
+            draft, draft_epoch = resume
+            await self._status(__event_emitter__, "Resuming parked draft…", done=False)
+        else:
+            await self._status(__event_emitter__, "Summarizing conversation…", done=False)
+            user = await self._get_user(__user__)
+            summary_body = {
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {
+                        "role": "user",
+                        "content": "PREVIOUS LOGGED ENTRIES\n(None yet)\n\nRECENT CONVERSATION\n"
+                        + transcript,
+                    },
+                ],
+                "stream": False,
+            }
+            if user:
+                try:
+                    response = await generate_chat_completion(
+                        __request__, summary_body, user
+                    )
+                    draft = _extract_text(response)
+                except Exception:
+                    draft = None
+            if not draft:
+                await self._fail(__event_emitter__, "could not summarize this chat")
+                return False
+            # Pre-park the fresh draft so a close/disconnect or a failed
+            # write can never lose it. Cleared only on successful append
+            # or Discard (see below).
+            if cfg:
+                await self._park_pending(cfg, valves, chat_key, draft)
 
         await self._status(__event_emitter__, "Summary ready", done=True)
-        # The editor restores a newer in-browser (localStorage) draft over
-        # this fresh summary if one exists — resume without regenerating.
 
         if _valve(valves, "skip_confirmation", False):
             approved = draft
         else:
             decision, approved = await self._review_editor(
-                draft, chat_key, __event_call__
+                draft, draft_epoch, chat_key, __event_call__
             )
             if decision == "park":
-                # Kept only in the browser (localStorage autosave) plus a
-                # persistent chat embed. No file is written anywhere.
+                # Parked outside the vault and shown as a chat embed. No
+                # xLog day file is written.
+                if cfg:
+                    await self._park_pending(cfg, valves, chat_key, approved)
                 await self._emit_parked_embed(__event_emitter__, approved)
                 await self._status(
                     __event_emitter__,
-                    "Draft kept in this browser — click Log Session again to resume",
+                    "Draft parked — click Log Session again to resume",
                     done=True,
                 )
                 await self._notify(
                     __event_emitter__,
                     "info",
-                    "Log Session: draft kept in this browser. Click the button again to resume editing.",
+                    "Log Session: draft parked. Click the button again to resume editing.",
                 )
                 return None
             if decision == "discard":
+                # Draft cleared by the user: erase the parked file (and any
+                # parked embed) exactly here.
+                if cfg:
+                    await self._clear_pending(cfg, valves, chat_key)
+                await self._clear_embeds(__event_emitter__)
                 await self._status(
                     __event_emitter__, "Draft discarded — nothing written", done=True
                 )
                 return None
             if decision in ("disconnected", "unavailable"):
-                # Never auto-write an unreviewed draft. The browser autosave
-                # holds it; re-clicking resumes.
+                # Never auto-write an unreviewed draft. The parked draft
+                # (and browser autosave) hold it; re-clicking resumes.
                 await self._status(
                     __event_emitter__,
-                    "Editor closed before submit — draft kept in this browser, click Log Session again",
+                    "Editor closed before submit — draft kept, click Log Session again",
                     done=True,
                 )
                 await self._notify(
                     __event_emitter__,
                     "warning",
-                    "Log Session: draft kept in this browser, nothing written yet. Click the button again to resume.",
+                    "Log Session: draft kept, nothing written yet. Click the button again to resume.",
                 )
                 return None
 
@@ -399,23 +446,97 @@ class Action:
             return False
         draft = approved.strip()
 
+        # Re-park the submitted text first: if the write below fails, the
+        # draft is restored from the park instead of a fresh summary.
+        if cfg:
+            await self._park_pending(cfg, valves, chat_key, draft)
         await self._status(__event_emitter__, "Writing to vault xLog via Open Terminal…", done=False)
         now = datetime.now(ZoneInfo(_valve(valves, "zone", "America/New_York")))
         ok, detail = await self._write_xlog(draft, now, valves, __user__)
         if ok:
+            # Appended to the xLog: only now erase the parked draft file.
+            if cfg:
+                await self._clear_pending(cfg, valves, chat_key)
             await self._clear_embeds(__event_emitter__)
             await self._status(__event_emitter__, detail, done=True)
             await self._notify(__event_emitter__, "success", "Log Session: " + detail)
             if _valve(valves, "remind_after_log", False):
                 await self._remind_push(__event_emitter__, body)
         else:
+            # Write failed: keep the parked draft so re-clicking restores it.
             await self._fail(__event_emitter__, detail)
         return None
 
-    # ---- Open Terminal API: day-file reads/writes only ----
-    # Drafts are never written here. They live in the browser (localStorage)
-    # and the chat embed; the only file this button writes to disk is the
-    # appended xLog day file.
+    # ---- Open Terminal API: parked drafts + xLog day file ----
+    # Parked drafts live in <parent-of-vault>/.xlog-pending/<chat>.json —
+    # outside the vault. The only file this button ever writes INSIDE the
+    # vault is the appended xLog day file. Parking failures are non-fatal:
+    # the browser localStorage autosave still holds the draft.
+
+    async def _load_pending(self, cfg, valves, chat_key):
+        """Return (draft, epoch) for a parked draft, else None."""
+        if not cfg:
+            return None
+        path = _pending_path(_vault_root(valves), chat_key)
+        if not _pending_dir(_vault_root(valves)):
+            return None
+        try:
+            raw = await self._terminal_read(cfg[0], cfg[1], path)
+            if not raw:
+                return None
+            data = json.loads(raw)
+            if not isinstance(data, dict) or data.get("status") != "parked":
+                return None
+            text = data.get("draft")
+            if not isinstance(text, str) or not text.strip():
+                return None
+            return text, int(data.get("saved_at") or 0)
+        except Exception:
+            return None
+
+    async def _park_pending(self, cfg, valves, chat_key, draft):
+        if not cfg or not draft or not draft.strip():
+            return
+        directory = _pending_dir(_vault_root(valves))
+        if not directory:
+            return
+        payload = {
+            "status": "parked",
+            "chat_id": str(chat_key),
+            "saved_at": int(time.time() * 1000),
+            "draft": draft,
+        }
+        try:
+            await self._terminal_write(
+                cfg[0], cfg[1], _pending_path(_vault_root(valves), chat_key),
+                json.dumps(payload, ensure_ascii=False),
+            )
+        except Exception:
+            pass  # browser autosave still holds it; never fail an action on parking
+
+    async def _clear_pending(self, cfg, valves, chat_key):
+        """Erase the parked draft — only on successful append or Discard.
+
+        The Open Terminal API has no delete endpoint, so clearing rewrites
+        the same outside-vault file as status 'cleared' (no draft text),
+        which _load_pending refuses to restore. Same path, no new files.
+        """
+        if not cfg:
+            return
+        if not _pending_dir(_vault_root(valves)):
+            return
+        payload = {
+            "status": "cleared",
+            "chat_id": str(chat_key),
+            "saved_at": int(time.time() * 1000),
+        }
+        try:
+            await self._terminal_write(
+                cfg[0], cfg[1], _pending_path(_vault_root(valves), chat_key),
+                json.dumps(payload),
+            )
+        except Exception:
+            pass
 
     def _terminal_config(self, valves, __user__):
         terminal_url = (_valve(valves, "terminal_url", "") or "").strip().rstrip("/")
@@ -468,21 +589,21 @@ class Action:
 
     # ---- editor ----
 
-    async def _review_editor(self, draft, chat_key, event_call):
+    async def _review_editor(self, draft, server_epoch, chat_key, event_call):
         """Show the tall editor. Returns (decision, text).
 
         decision is one of: submit, park, discard, disconnected, unavailable.
         Disconnected / unavailable / ambiguous results are NEVER submitted —
-        the caller keeps the browser autosave and waits for a re-click.
-        SERVER_EPOCH is 0: there is no server-side draft, so any in-browser
-        autosave is newer and wins over the fresh summary.
+        the caller keeps the parked draft and waits for a re-click.
+        SERVER_EPOCH is the parked draft's epoch: a newer localStorage edit
+        still wins in the editor, otherwise the parked draft is shown.
         """
         if not event_call:
             return "unavailable", draft
         code = (
             _EDITOR_JS_TEMPLATE.replace("__CHAT_KEY_JSON__", json.dumps(str(chat_key)))
             .replace("__INITIAL_JSON__", json.dumps(draft, ensure_ascii=False))
-            .replace("__SERVER_EPOCH__", "0")
+            .replace("__SERVER_EPOCH__", str(int(server_epoch or 0)))
         )
         try:
             result = await event_call({"type": "execute", "data": {"code": code}})
