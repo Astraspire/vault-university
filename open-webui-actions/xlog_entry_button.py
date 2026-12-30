@@ -1,8 +1,8 @@
 """
 title: xLog Session
 author: Danny Fetter
-version: 0.1.5
-description: Log the current chat session to the vault xLog (restored v0.0.5 native Approve/Revise dialog + append-only day-file write) with parked drafts as the added feature: drafts save first to a JSON file in a sibling .xlog-pending directory beside the vault repo (never inside the vault), so closing the app or switching chats never loses one and re-clicking restores it instead of regenerating. Writes append to the xLog day file via the Open Terminal API.
+version: 0.2.0
+description: Log the current chat session to the vault xLog (editable Approve/Revise dialog + append-only day-file write) with parked drafts: drafts save first to a JSON file in a sibling .xlog-pending directory beside the vault repo (never inside the vault), so closing the app or switching chats never loses one and re-clicking restores it instead of regenerating. The terminal API key is a password-masked valve (never in code); terminal host defaults to open-terminal with no default port. Writes append to the xLog day file via the Open Terminal API.
 icon_url: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMDdhNWYiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI0IiB5PSIzIiB3aWR0aD0iMTYiIGhlaWdodD0iMTgiIHJ4PSIyIi8+PHBhdGggZD0iTTggM3YxOCIvPjxwYXRoIGQ9Ik0xNCAxM2w0IDRNMTggMTNsLTQgNCIvPjwvc3ZnPg==
 requirements: httpx
 """
@@ -14,6 +14,8 @@ import time
 from datetime import datetime
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
+
+from urllib.parse import urlparse
 
 import httpx
 from pydantic import BaseModel, Field
@@ -30,16 +32,40 @@ SYSTEM_PROMPT = (
     "If the conversation is short or has little substance, write a brief 3-5 sentence entry."
 )
 
-# v0.1.5 restores the v0.0.5 write path (native {"type": "input"} dialog +
-# lenient day-file read) — the v0.1.0 execute-based tall editor never
-# returned a write in the live install. Draft persistence is added as a
-# feature on top, not a replacement: drafts park as JSON in
-# <parent-of-vault>/.xlog-pending/ before the dialog opens, so closing the
-# app or switching chats never loses one; re-clicking resumes it. The park
-# is erased only on a successful append or Discard. The vault receives
-# exactly one kind of file from this button: the appended day file.
+# v0.2.0 — SECURITY release only. The review dialog is UNCHANGED from
+# v0.1.5: the native {"type": "input"} Approve/Revise box, editable, Submit
+# writes, Cancel discards. A read-full-then-confirm variant was tried and
+# REJECTED: it removed the ability to revise the text (the core function
+# of the review step) and the draft was not reliably readable behind the
+# modal. The native input dialog's rows="3" height is hard-coded upstream
+# in Open WebUI — no height parameter exists — so height is NOT changed
+# here; only the key handling is: terminal_api_key is now a
+# password-masked UserValve (never a default or literal), terminal host
+# defaults to open-terminal with no default port, and non-local http://
+# URLs are refused before any key is sent. Draft parking is unchanged.
 # ---------------------------------------------------------------------------
 
+
+
+# Hosts where plain http is acceptable: loopback and the internal
+# Docker-network names this install uses. Any other host must be https —
+# the Bearer key is a full-access credential. There is no default port:
+# the host default is the Compose service name "open-terminal"; set the
+# full URL (including your port) in the terminal_url valve.
+_LOCAL_HTTP_HOSTS = {"localhost", "127.0.0.1", "::1", "open-terminal", "host.docker.internal"}
+
+
+def _check_terminal_url(url: str) -> str:
+    """Return an error message for an unsafe/ malformed terminal_url, else ""."""
+    url = (url or "").strip()
+    if not url:
+        return "terminal_url valve is not set"
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return "terminal_url must be a full http:// or https:// URL"
+    if parsed.scheme == "http" and parsed.hostname.lower() not in _LOCAL_HTTP_HOSTS:
+        return "terminal_url must use https:// for non-local hosts"
+    return ""
 
 
 def _valve(valves, key, default=""):
@@ -75,9 +101,20 @@ def _pending_dir(vault_root: str) -> str:
 
 
 def _pending_path(vault_root: str, chat_key: str) -> str:
+    """Park path inside the sibling .xlog-pending — "" when unsafe.
+
+    Chat keys are sanitized, and the result is verified to stay inside the
+    park directory and outside the vault itself. Callers treat "" as
+    "do not park" rather than writing anywhere else.
+    """
     directory = _pending_dir(vault_root)
+    if not directory:
+        return ""
     key = re.sub(r"[^A-Za-z0-9_.-]", "_", str(chat_key or "global")) or "global"
-    return f"{directory}/{key}.json"
+    path = f"{directory}/{key}.json"
+    if not path.startswith(directory.rstrip("/") + "/") or "/vault/xlog/" in path:
+        return ""
+    return path
 
 
 def _extract_text(response: Any) -> Optional[str]:
@@ -137,12 +174,13 @@ class Action:
             description="Absolute path to the vault repo root in the Open Terminal / Machine file system (e.g. /path/to/your/vault).",
         )
         terminal_url: str = Field(
-            default="http://localhost:8000",
-            description="Base URL of the Open Terminal API as reachable FROM the Open WebUI container.",
+            default="http://open-terminal",
+            description="Base URL of the Open Terminal API as reachable FROM the Open WebUI container. Host-only default (no default port): set the full URL including your port, e.g. http://open-terminal:8000 if that is your port. http:// is accepted only for loopback and internal Docker-network hosts; non-local hosts must use https://.",
         )
         terminal_api_key: str = Field(
             default="",
-            description="Bearer token (OPEN_TERMINAL_API_KEY) for the Open Terminal API.",
+            description="Bearer token (OPEN_TERMINAL_API_KEY) for the Open Terminal API. Password-masked in Valves; masking hides it in the UI only — not encryption at rest.",
+            json_schema_extra={"input": {"type": "password"}},
         )
         skip_confirmation: bool = Field(
             default=False,
@@ -189,8 +227,21 @@ class Action:
         cfg = self._terminal_config(valves, __user__)
         resume = await self._load_pending(cfg, valves, chat_key) if cfg else None
         if resume:
-            draft = resume[0]  # _load_pending returns (text, epoch)
-            await self._status(__event_emitter__, "Resuming parked draft…", done=False)
+            draft = resume[0]  # _load_pending returns (text, saved_at_ms)
+            age = ""
+            if resume[1]:
+                minutes = max(0, int((time.time() * 1000 - resume[1]) // 60000))
+                if minutes >= 1440:
+                    age = f" (parked {minutes // 1440}d {minutes % 1440 // 60}h ago)"
+                elif minutes >= 60:
+                    age = f" (parked {minutes // 60}h {minutes % 60}m ago)"
+                elif minutes > 0:
+                    age = f" (parked {minutes}m ago)"
+                else:
+                    age = " (just parked)"
+            await self._status(
+                __event_emitter__, "Resuming parked draft…" + age, done=False
+            )
         else:
             await self._status(__event_emitter__, "Summarizing conversation…", done=False)
             user = await self._get_user(__user__)
@@ -294,7 +345,7 @@ class Action:
         if not cfg:
             return None
         path = _pending_path(_vault_root(valves), chat_key)
-        if not _pending_dir(_vault_root(valves)):
+        if not path:
             return None
         try:
             raw = await self._terminal_read(cfg[0], cfg[1], path)
@@ -313,8 +364,8 @@ class Action:
     async def _park_pending(self, cfg, valves, chat_key, draft):
         if not cfg or not draft or not draft.strip():
             return
-        directory = _pending_dir(_vault_root(valves))
-        if not directory:
+        path = _pending_path(_vault_root(valves), chat_key)
+        if not path:
             return
         payload = {
             "status": "parked",
@@ -324,7 +375,7 @@ class Action:
         }
         try:
             await self._terminal_write(
-                cfg[0], cfg[1], _pending_path(_vault_root(valves), chat_key),
+                cfg[0], cfg[1], path,
                 json.dumps(payload, ensure_ascii=False),
             )
         except Exception:
@@ -339,7 +390,8 @@ class Action:
         """
         if not cfg:
             return
-        if not _pending_dir(_vault_root(valves)):
+        path = _pending_path(_vault_root(valves), chat_key)
+        if not path:
             return
         payload = {
             "status": "cleared",
@@ -348,7 +400,7 @@ class Action:
         }
         try:
             await self._terminal_write(
-                cfg[0], cfg[1], _pending_path(_vault_root(valves), chat_key),
+                cfg[0], cfg[1], path,
                 json.dumps(payload),
             )
         except Exception:
@@ -356,6 +408,8 @@ class Action:
 
     def _terminal_config(self, valves, __user__):
         terminal_url = (_valve(valves, "terminal_url", "") or "").strip().rstrip("/")
+        if _check_terminal_url(terminal_url):
+            return None
         api_key = _valve(valves, "terminal_api_key", "") or ""
         if not terminal_url or not api_key or not _vault_root(valves):
             return None
@@ -568,8 +622,9 @@ class Action:
     async def _write_xlog(self, entry, now, valves, __user__):
         cfg = self._terminal_config(valves, __user__)
         if not cfg:
-            if not (_valve(valves, "terminal_url", "") or "").strip():
-                return False, "terminal_url valve is not set"
+            url_err = _check_terminal_url(_valve(valves, "terminal_url", "") or "")
+            if url_err:
+                return False, url_err
             if not (_valve(valves, "terminal_api_key", "") or ""):
                 return False, "terminal_api_key valve is not set"
             return False, "vault_path valve is not set"

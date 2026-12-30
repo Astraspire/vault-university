@@ -137,13 +137,21 @@ Install the Action now so logging works from the first session:
     *   `vault_path` — the absolute path to `VAULT_ROOT` as the Open Terminal filesystem
         sees it.
     *   `terminal_url` — base URL of the Open Terminal API as reachable from the Open
-        WebUI container (default `http://localhost:8000`).
+        WebUI container. The default is the host name only, `http://open-terminal` (no
+        default port): set the full URL including your port. `http://` is accepted only
+        for loopback and internal Docker-network hosts; a non-local host must use
+        `https://`.
     *   `terminal_api_key` — the Open Terminal API key (`OPEN_TERMINAL_API_KEY`).
+        The field is password-masked in Valves. Masking hides the value in the UI
+        only; stored valve values are not encrypted by default, so set this on the
+        user's own install only.
     *   `zone` — the vault's `VAULT_TZ` from Step 2.
     *   `model` — leave empty to use the current chat's model.
-3.  Press the button once in any chat. The draft is parked in a sibling `.xlog-pending/`
-    directory beside the vault repo before the dialog opens, so closing the app mid-edit
-    is safe — the next press resumes it.
+3.  Press the button once in any chat. The draft is summarized, parked in a sibling
+    `.xlog-pending/` directory beside the vault repo (outside the vault, never inside
+    `vault/xlog/`), then shown in full in the chat. Confirming appends it exactly as
+    shown; Cancel discards it; closing the app mid-review keeps the parked draft —
+    the next press resumes it instead of regenerating.
 
 ## Done
 
