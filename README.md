@@ -33,12 +33,12 @@ Four skills, in `skills/`. They form one pipeline — each calls the next, and t
 
 | Skill | Version | What it does |
 | --- | --- | --- |
-| **vault-course-builder** | 1.0.1 | Builds lessons, problems, assignments, and module indexes from a subjects/themes outline — plus a time frame — into the vault's course structure, and seeds the Comfort Index. The model sources the actual teaching material itself and adapts to the learner from the vault profile; see [Importing a course](#user-workflow--import-teach-traverse). |
-| **vault-professor** | 1.9.7 | Teaches any course to any learner. Reads the Comfort Index first so it bridges from what you already hold, owns the lesson plan and pacing, and updates your comfort tiers as you grow. |
+| **vault-course-builder** | 2.0.0 | Builds lessons, problems, assignments, and module indexes from a subjects/themes outline — plus a time frame — into the vault's course structure, and seeds the Comfort Index. The model sources the actual teaching material itself and adapts to the learner from the vault profile. Every lesson must meet a hard **DEPTH STANDARD**: lessons replace the course, not scaffold it — see [Importing a course](#user-workflow--import-teach-traverse). |
+| **vault-professor** | 3.1.0 | Teaches any course to any learner. Reads the Comfort Index first so it bridges from what you already hold, owns the lesson end to end — resuming where you left off and teaching the next untaught beat, never asking what to learn next — judges readiness off demonstrated understanding, and updates your comfort tiers as you grow. |
 | **vault-linking** | 4.0.1 | Tags and links **every** file in the vault — courses, concepts, logs, people, profiles — so nothing is orphaned. The wiring step; see [How linking works](#how-linking-works). |
 | **vault-xlog** | 2.6.0 | Logs each day's session to `xlog/YYYY/MM/YYYY-MM-DD.md`, so the trail of what was taught — and where you stand — survives across sessions and restarts. Ships with the Log Session Open WebUI Action button as its one-press front end. |
 
-Supporting references (teaching methods, comfort assessment, templates) ship alongside each skill.
+Supporting references ship alongside the skills that use them: teaching methods, comfort assessment, and vault integration with `vault-professor`; vault design, front-matter, and lesson/problem/assignment templates with `vault-course-builder`. `vault-linking` ships its wiring scripts (`scripts/`).
 
 This repo ships the Open WebUI Action button that logging runs through — see [The Log Session button](#the-log-session-button-open-webui).
 
@@ -66,8 +66,8 @@ Here's the flow: press the button → the model summarizes the current chat into
 | `model` | Model used to write the summary — empty means the current chat's model. |
 | `zone` | IANA timezone for session timestamps (default `America/New_York`). |
 | `vault_path` | Absolute path to the vault repo root in the Open Terminal filesystem. |
-| `terminal_url` | Base URL of the Open Terminal API as reachable from the Open WebUI container (default `http://localhost:8000`). |
-| `terminal_api_key` | Bearer token (`OPEN_TERMINAL_API_KEY`) for the Open Terminal API. |
+| `terminal_url` | Base URL of the Open Terminal API as reachable from the Open WebUI container. Host-only default (`http://open-terminal`, no default port): set the full URL including your port. `http://` is accepted only for loopback and internal Docker-network hosts; a non-local host must use `https://`. |
+| `terminal_api_key` | Bearer token (`OPEN_TERMINAL_API_KEY`) for the Open Terminal API. Password-masked in Valves — masking hides the value in the UI only, not encryption at rest. |
 | `skip_confirmation` | Write the summary directly, skipping the Approve/Revise prompt. |
 | `remind_after_log` | After writing, post a reminder into the chat to commit and push the vault repo. |
 
@@ -231,6 +231,12 @@ This package uses `VAULT_ROOT/` as a placeholder for wherever your vault lives. 
     
 *   **Idempotent wiring.** Links and tags are re-derived from content every run, so the graph can never rot between sessions.
     
+
+* * *
+
+## About
+
+Vault University is built and run daily by Danny Fetter on Open WebUI — courses built with these skills, taught by the professor skill, logged with the button. The same pipeline this repo ships is the one running real coursework right now. It is published as a portfolio piece and a working package: install it and run your own coursework through the identical system.
 
 * * *
 
