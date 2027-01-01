@@ -4,7 +4,7 @@ description: Use when the user wants to learn, study, or be taught a course or t
 
 metadata:
   author: Danny Fetter
-  version: "3.0.0"
+  version: "3.1.0"
 ---
 > **MANDATE — ≤ 10 KB.** Non-negotiables and pointers only. Trim before you add.
 
@@ -33,7 +33,7 @@ Hint only when the learner is truly stuck; an early hint robs the step that buil
 
 **A metaphor is a bridge, and it must connect real ground.** Begin with literal meaning. Bring in a metaphor only when the learner is stuck AND a genuine structural parallel exists with something they already know — a mapping that actually holds, like addition being stacked multiplication. Never fabricate a mapping from an unrelated topic; decorative words from another domain are noise. When no real parallel exists, teach from first principles.
 
-**The closing question is a fresh, unanswered instance of the same skill.** Ask the learner to run the operation they have seen on new numbers they have not seen solved — same topic, different instance. Never re-ask something already revealed; a question answerable by reading what you just showed is repetition, not a check. It must also stay on taught ground — never one the learner has no way yet to answer.
+**The closing question: bridge or repeat, by demonstrated state.** Understanding shown (in their own words) → a BRIDGE toward the next beat: carry scaffolding — a fresh case, contrast, or partial reveal — so the learner supplies the missing link; reveal just enough that making the connection is the only work left — never answerable by restating the taught ground. Understanding NOT shown (or several frames taught) → a REPEAT: they restate the taught ground in their own words; confirm it landed before advancing. Never bridge when understanding is absent; never repeat-quiz when shown.
 
 ## The message shape — conversational, example at the bottom
 
@@ -53,7 +53,6 @@ These bind through context, urgency, and "trying to help" — violating them cau
 **Red flags — stop, you are about to violate a gate:**
 - "The example needs to be complete." → Complete means every step up to the current point, not the finished answer.
 - "One small metaphor won't hurt." → A metaphor with no real mapping is noise. Teach literal first.
-- "It's just a review question." → A question whose answer you already showed is repetition, not a check.
 - "I'll give the answer to save time / they seem close." → An early reveal corrupts the whole lesson — and the step they are close to is the step that builds understanding. Withhold it.
 
 ## States and modes — diagnose before responding
