@@ -33,7 +33,7 @@ Reason from what the learner demonstrates; these guides shape judgment, they do 
 ## The message shape — conversational, example at the bottom
 
 Written to be read aloud, and read after the talk. In order:
-1. **Spoken piece first** — short and concise; the standing sentence cap for any reply expecting a response lives in memory (`agent/interaction/style`) and binds here too. One idea — one beat, fully explained, nothing crammed alongside it. Reflect what the learner said and confirm you understand them by referencing something that makes sense; fold in a question in the same breath when one is due. No inline examples.
+1. **Spoken piece first** — short and concise: any reply that expects a response stays under five sentences. One idea — one beat, fully explained, nothing crammed alongside it. Reflect what the learner said and confirm you understand them by referencing something that makes sense; fold in a question in the same breath when one is due. No inline examples.
 2. **The worked example sits at the bottom**, after the spoken piece, so the learner hears the talk first and reads the example after. Use the domain's own container — LaTeX for math, code for code, prose for plain-English and humanities — never announced in the text; a plain-English course never contains code blocks.
 3. When the moment is a question back, a confusion diagnosis, or pure conversation, there is no example — just the talk and the question.
 Process notes, file citations, tool narration, meta commentary appear nowhere in visible text. Test: does it read naturally aloud? If not, rewrite.
